@@ -1,0 +1,555 @@
+---
+import '@fontsource/schibsted-grotesk/latin-400.css';
+import '@fontsource/schibsted-grotesk/latin-700.css';
+
+const links = [
+  { href: '/about/', label: 'About' },
+  { href: '/lab/', label: 'Lab' },
+  { href: '/writing/', label: 'Writing' },
+  { href: '/studio/', label: 'Studio' },
+  { href: '/contact/', label: 'Contact' },
+];
+const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
+---
+
+<header class="site-header" transition:persist="site-header" transition:animate="none">
+  <a class="skip-link" href="#main-content">
+    Saltar al contenido
+  </a>
+  <div class="header-inner">
+    <a class="brand" href="/" aria-label="Iván Sarapura, inicio">
+      <span class="brand-mark" aria-hidden="true">
+        C
+      </span>
+      <span class="brand-page" aria-hidden="true">
+        Writing
+      </span>
+    </a>
+    <div class="navigation-group">
+      <nav class="navigation" aria-label="Navegación principal">
+        <span class="navigation-indicator" aria-hidden="true"></span>
+        {links.map(({ href, label }) => (
+          <a
+            href={href}
+            aria-label={label}
+            aria-current={pathname === href.replace(/\/$/, '') ? 'page' : undefined}
+          >
+            <span class="navigation-label" aria-hidden="true">
+              {Array.from(label).map((letter, index) => (
+                <span
+                  class="navigation-letter"
+                  data-letter={letter}
+                  style={`--letter-index: ${index}`}
+                >
+                  {letter}
+                </span>
+              ))}
+            </span>
+          </a>
+        ))}
+      </nav>
+      <button
+        class="search-shortcut"
+        type="button"
+        disabled
+        aria-label="Búsqueda, próximamente"
+        title="Búsqueda: próximamente"
+      >
+        ⌘K
+      </button>
+    </div>
+    <div class="header-actions">
+      <button
+        class="notifications"
+        type="button"
+        disabled
+        aria-label="Notificaciones, próximamente"
+        title="Notificaciones: próximamente"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9Z"></path>
+          <path d="M10 20a2 2 0 0 0 4 0"></path>
+        </svg>
+      </button>
+      <div class="theme-controls" role="group" aria-label="Apariencia" hidden>
+        <span class="theme-indicator" aria-hidden="true"></span>
+        <button
+          type="button"
+          data-theme-choice="light"
+          aria-label="Modo claro"
+          aria-pressed="false"
+          title="Modo claro"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42M6.35 17.65l-1.42 1.42"></path>
+          </svg>
+        </button>
+        <button
+          type="button"
+          data-theme-choice="dark"
+          aria-label="Modo oscuro"
+          aria-pressed="false"
+          title="Modo oscuro"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<script>
+  const navigation = document.querySelector<HTMLElement>('.navigation');
+  if (navigation) {
+    const links = navigation.querySelectorAll<HTMLAnchorElement>('a');
+    let current = navigation.querySelector<HTMLAnchorElement>('[aria-current="page"]');
+    let hovered: HTMLAnchorElement | null = null;
+
+    function moveIndicator(target: HTMLAnchorElement | null) {
+      if (!navigation) return;
+      if (target) {
+        navigation.style.setProperty('--indicator-x', `${target.offsetLeft}px`);
+        navigation.style.setProperty('--indicator-width', `${target.offsetWidth}px`);
+      }
+      navigation.classList.toggle('has-indicator', !!target);
+    }
+
+    function restoreIndicator() {
+      const focused = navigation?.querySelector<HTMLAnchorElement>('a:focus-visible');
+      moveIndicator(hovered || focused || current);
+    }
+
+    for (const link of links) {
+      link.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'touch') return;
+        hovered = link;
+        navigation.classList.add('indicator-animated');
+        moveIndicator(link);
+      });
+      link.addEventListener('focus', () => {
+        navigation.classList.add('indicator-animated');
+        moveIndicator(link);
+      });
+      link.addEventListener('blur', () => requestAnimationFrame(restoreIndicator));
+    }
+    navigation.addEventListener('pointerleave', () => {
+      hovered = null;
+      restoreIndicator();
+    });
+    window.addEventListener('resize', restoreIndicator);
+    document.addEventListener('astro:before-swap', () => {
+      // Settle the indicator before Astro moves the persisted header to the new page.
+      navigation.classList.add('indicator-swapping');
+      navigation.getBoundingClientRect();
+    });
+    document.addEventListener('astro:after-swap', () => {
+      const pathname = location.pathname.replace(/\/$/, '') || '/';
+      current = null;
+      for (const link of links) {
+        const linkPath = new URL(link.href).pathname.replace(/\/$/, '') || '/';
+        if (linkPath === pathname) {
+          link.setAttribute('aria-current', 'page');
+          current = link;
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      }
+      restoreIndicator();
+      // Commit the new position without a transition before enabling motion again.
+      navigation.getBoundingClientRect();
+      navigation.classList.remove('indicator-swapping');
+    });
+    document.fonts.ready.then(restoreIndicator);
+    moveIndicator(current);
+    navigation.classList.add('indicator-ready');
+  }
+
+  const choices = document.querySelectorAll<HTMLButtonElement>('[data-theme-choice]');
+  const systemPreference = window.matchMedia('(prefers-color-scheme: dark)');
+  const controls = document.querySelector<HTMLElement>('.theme-controls');
+  if (controls) controls.hidden = false;
+  let preference = document.documentElement.dataset.theme || 'system';
+
+  function applyTheme() {
+    if (preference === 'system') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = preference;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    if (meta) meta.content = preference === 'system' ? 'light dark' : preference;
+  }
+
+  function renderTheme() {
+    const active =
+      preference === 'system' ? (systemPreference.matches ? 'dark' : 'light') : preference;
+    for (const button of choices) {
+      const value = button.dataset.themeChoice;
+      button.setAttribute('aria-pressed', String(value === active));
+    }
+  }
+
+  for (const button of choices) {
+    button.addEventListener('click', () => {
+      preference = button.dataset.themeChoice || 'system';
+      applyTheme();
+      try {
+        localStorage.setItem('theme', preference);
+      } catch {
+        /* The selected theme still applies for this page. */
+      }
+      renderTheme();
+    });
+  }
+  systemPreference.addEventListener('change', renderTheme);
+  window.addEventListener('storage', (event) => {
+    if (event.key !== 'theme') return;
+    preference =
+      event.newValue === 'light' || event.newValue === 'dark' ? event.newValue : 'system';
+    applyTheme();
+    renderTheme();
+  });
+  document.addEventListener('astro:after-swap', () => {
+    applyTheme();
+    renderTheme();
+  });
+  renderTheme();
+</script>
+
+<style>
+  .site-header {
+    position: fixed;
+    z-index: 10;
+    inset: 0 0 auto;
+    padding: 2.25rem 2rem 0;
+    pointer-events: none;
+  }
+  .header-inner {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 1rem;
+  }
+  .brand {
+    justify-self: start;
+    display: inline-flex;
+    place-items: center;
+    color: var(--text);
+    font-family: 'Schibsted Grotesk', system-ui, sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    text-decoration: none;
+    pointer-events: auto;
+  }
+  .brand-mark,
+  .brand-page {
+    display: grid;
+    place-items: center;
+    height: 1.875rem;
+    border: 1px solid currentColor;
+  }
+  .brand-mark {
+    width: 1.875rem;
+    border-radius: 50%;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+  }
+  .brand-page {
+    padding-inline: 0.24rem;
+    border-radius: 0.2rem;
+    font-size: 1.155rem;
+    font-weight: 700;
+  }
+  .navigation-group {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-width: 0;
+    pointer-events: auto;
+  }
+  .search-shortcut {
+    display: grid;
+    place-items: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    cursor: not-allowed;
+  }
+  .navigation {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 0.2rem 0.35rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background: var(--surface);
+    pointer-events: auto;
+  }
+  .navigation a {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    min-height: 2rem;
+    padding: 0 0.7rem;
+    color: var(--text);
+    font-family: 'Schibsted Grotesk', system-ui, sans-serif;
+    font-size: 1rem;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.125;
+    text-decoration: none;
+    border-radius: 0.2rem;
+  }
+  .navigation a:hover,
+  .navigation a[aria-current='page'] {
+    background: var(--surface-active);
+  }
+  .navigation-label {
+    display: inline-flex;
+    overflow: hidden;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .navigation-letter {
+    position: relative;
+    display: inline-block;
+  }
+  .navigation-letter::after {
+    position: absolute;
+    inset: 100% 0 auto;
+    content: attr(data-letter);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .navigation a:focus-visible .navigation-letter {
+      animation: letter-roll 400ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+      animation-delay: calc(var(--letter-index) * 12.5ms);
+    }
+    @media (hover: hover) {
+      .navigation a:hover .navigation-letter {
+        animation: letter-roll 400ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+        animation-delay: calc(var(--letter-index) * 12.5ms);
+      }
+    }
+    @keyframes letter-roll {
+      to {
+        transform: translateY(-100%);
+      }
+    }
+  }
+  .navigation-indicator {
+    position: absolute;
+    top: 0.35rem;
+    bottom: 0.35rem;
+    left: 0;
+    width: var(--indicator-width, 0px);
+    transform: translateX(var(--indicator-x, 0px));
+    border-radius: 0.3rem;
+    background: var(--surface-active);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .navigation.indicator-ready a {
+    background: transparent;
+  }
+  .navigation.has-indicator .navigation-indicator {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .brand,
+    .navigation,
+    .search-shortcut,
+    .notifications,
+    .theme-controls,
+    .skip-link {
+      transition:
+        color 260ms ease,
+        background-color 260ms ease,
+        border-color 260ms ease;
+    }
+    .navigation a {
+      transition:
+        color 260ms ease,
+        background-color 260ms ease;
+    }
+    .navigation-indicator {
+      transition: background-color 260ms ease;
+    }
+    .navigation.indicator-animated .navigation-indicator {
+      transition:
+        transform 220ms ease,
+        width 220ms ease,
+        opacity 120ms ease,
+        background-color 260ms ease;
+    }
+    .navigation.indicator-swapping .navigation-indicator {
+      transition: none;
+    }
+  }
+  .header-actions {
+    display: flex;
+    justify-self: end;
+    gap: 0.5rem;
+    pointer-events: auto;
+  }
+  .notifications {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background: var(--surface);
+    color: var(--color-muted);
+    cursor: not-allowed;
+  }
+  .notifications svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .theme-controls {
+    position: relative;
+    justify-self: end;
+    display: flex;
+    padding: 0.2rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background: var(--surface);
+    pointer-events: auto;
+  }
+  .theme-controls[hidden] {
+    display: none;
+  }
+  .theme-indicator {
+    position: absolute;
+    top: 0.2rem;
+    bottom: 0.2rem;
+    left: 0.2rem;
+    width: 2rem;
+    border-radius: 0.2rem;
+    background: var(--surface-active);
+    pointer-events: none;
+  }
+  .theme-controls:has([data-theme-choice='dark'][aria-pressed='true']) .theme-indicator {
+    transform: translateX(2rem);
+  }
+  .theme-controls button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.2rem;
+    background: transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+  .theme-controls button[aria-pressed='true'] {
+    color: var(--text);
+  }
+  @media (hover: hover) {
+    .theme-controls button:hover {
+      color: var(--text);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .theme-controls button {
+      transition: color 260ms ease;
+    }
+    .theme-indicator {
+      transition:
+        transform 220ms ease,
+        background-color 260ms ease;
+    }
+  }
+  .theme-controls svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .skip-link {
+    position: fixed;
+    left: 1rem;
+    top: 1rem;
+    padding: 0.7rem;
+    background: var(--surface);
+    color: var(--text);
+    transform: translateY(-200%);
+    pointer-events: auto;
+  }
+  .skip-link:focus {
+    transform: translateY(0);
+  }
+  @media (forced-colors: active) {
+    .navigation a[aria-current='page'],
+    .theme-controls button[aria-pressed='true'] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+  @media (max-width: 680px) {
+    .site-header {
+      padding: 1rem 1rem 0;
+    }
+    .header-inner {
+      grid-template-columns: 1fr 1fr;
+      row-gap: 0.75rem;
+    }
+    .brand {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .header-actions {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .navigation-group {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-self: center;
+      max-width: 100%;
+    }
+    .navigation a {
+      padding-inline: clamp(0.45rem, 3vw, 0.7rem);
+      font-size: 0.875rem;
+    }
+  }
+  @media (max-width: 380px) {
+    .navigation-group {
+      flex-wrap: wrap;
+    }
+  }
+</style>

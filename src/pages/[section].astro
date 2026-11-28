@@ -1,0 +1,18 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+export function getStaticPaths() {
+  return ['about', 'lab', 'writing', 'studio', 'contact'].map((section) => ({
+    params: { section },
+  }));
+}
+const { section = '' } = Astro.params;
+const title = section.charAt(0).toUpperCase() + section.slice(1);
+---
+
+<Layout title={`${title} | Iván Sarapura`} description={`${title} — portfolio de Iván Sarapura.`}>
+  <main id="main-content" class="page-content" tabindex="-1">
+    <p class="page-label">Iván Sarapura</p>
+    <h1>{title}</h1>
+  </main>
+</Layout>

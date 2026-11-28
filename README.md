@@ -1,6 +1,6 @@
 # Portfolio personal
 
-Base de un sitio personal construido con Astro y TypeScript. El contenido y diseño actuales son los del proyecto inicial de Astro y están pendientes de definición.
+Base de un sitio personal construido con Astro y TypeScript. La página inicial es una estructura provisional; el contenido y la identidad visual están pendientes de definición.
 
 ## Requisitos y comandos
 

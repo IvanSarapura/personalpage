@@ -1,11 +1,39 @@
 ---
-import Welcome from '../components/Welcome.astro';
 import Layout from '../layouts/Layout.astro';
-
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
 ---
 
-<Layout>
-  <Welcome />
+<Layout title="Iván Sarapura" description="Portfolio personal de Iván Sarapura.">
+  <main id="main-content" class="page" tabindex="-1">
+    <div class="page__content">
+      <p class="page__label">Portfolio personal</p>
+      <h1>Iván Sarapura</h1>
+    </div>
+  </main>
 </Layout>
+
+<style>
+  .page {
+    display: grid;
+    min-height: 100svh;
+    padding: var(--page-padding);
+    place-items: center;
+  }
+
+  .page__content {
+    width: min(100%, var(--content-width));
+  }
+
+  .page__label {
+    margin: 0 0 0.75rem;
+    color: var(--color-muted);
+    font-size: 1rem;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2.75rem, 8vw, 6rem);
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1.05;
+  }
+</style>
