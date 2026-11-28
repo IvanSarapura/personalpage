@@ -171,6 +171,38 @@ test('mobile controls remain usable without horizontal overflow', async ({ page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test('touch dragging a project moves the wheel in both directions', async ({
+  browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Uses Chromium touch input through CDP');
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await page.goto('/lab/');
+  const cdp = await context.newCDPSession(page);
+  const swipe = async (startY: number, endY: number) => {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: 100, y: startY }],
+    });
+    for (let step = 1; step <= 4; step++) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: 100, y: startY + ((endY - startY) * step) / 4 }],
+      });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await swipe(422, 342);
+  await expect(page.locator('[data-lab-item][data-active]')).toContainText('Live Cursors');
+  await swipe(422, 502);
+  await expect(page.locator('[data-lab-item][data-active]')).toContainText('Pocket Pal');
+  await context.close();
+});
+
 test('dragging from a project link does not activate it; a click does', async ({ page }) => {
   await page.goto('/lab/');
   const link = page.locator('[data-lab-item]').first().locator('.lab__title');

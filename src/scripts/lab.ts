@@ -91,7 +91,10 @@ function mountLab() {
     }
     const width = stage.clientWidth;
     const height = stage.clientHeight;
-    const spacing = Math.max(48, Math.min(height * 0.1, width < 680 ? 58 : 78));
+    const spacing =
+      width < 680
+        ? Math.max(44, Math.min(height * 0.09, 52))
+        : Math.max(48, Math.min(height * 0.1, 78));
     const angleStep = (Math.PI * 2) / (items.length * 4.5);
     const radius = spacing / Math.sin(angleStep);
     items.forEach((item, index) => {
@@ -245,7 +248,14 @@ function mountLab() {
   }
   stage.addEventListener('pointerup', (event) => endPointer(event, false), { signal });
   stage.addEventListener('pointercancel', (event) => endPointer(event, true), { signal });
-  stage.addEventListener('lostpointercapture', (event) => endPointer(event, true), { signal });
+  stage.addEventListener(
+    'lostpointercapture',
+    (event) => {
+      // Touch capture starts on the touched child and transfers to the stage during a drag.
+      if (event.target === stage) endPointer(event, true);
+    },
+    { signal },
+  );
   stage.addEventListener(
     'click',
     (event) => {
