@@ -2,7 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 
 export function getStaticPaths() {
-  return ['about', 'lab', 'writing', 'studio', 'contact'].map((section) => ({
+  return ['about', 'writing', 'studio', 'contact'].map((section) => ({
     params: { section },
   }));
 }
