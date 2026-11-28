@@ -71,9 +71,7 @@ test('wheel highlights the selected and hovered project titles', async ({ page }
     .toBe(activeColor);
 });
 
-test('the three views retain the same projects and can be switched repeatedly', async ({
-  page,
-}) => {
+test('both views retain the same projects and can be switched repeatedly', async ({ page }) => {
   await page.goto('/lab/');
   const root = page.locator('[data-lab-root]');
   const entries = page.locator('[data-lab-item]');
@@ -82,7 +80,7 @@ test('the three views retain the same projects and can be switched repeatedly', 
     items.map((item) => item.getAttribute('data-id')),
   );
 
-  for (const mode of ['wheel', 'grid', 'list', 'wheel', 'grid']) {
+  for (const mode of ['wheel', 'list', 'wheel', 'list']) {
     const control = page.locator(`[data-lab-view="${mode}"]`);
     await control.click();
     await expect(control).toHaveAttribute('aria-pressed', 'true');
@@ -96,30 +94,21 @@ test('the three views retain the same projects and can be switched repeatedly', 
 
 test('view controls remain clickable while projects are animating', async ({ page }) => {
   await page.goto('/lab/');
-  await page.locator('[data-lab-view="grid"]').click();
+  await page.locator('[data-lab-view="list"]').click();
   await page.locator('[data-lab-view="wheel"]').click();
+  await page.locator('[data-lab-view="list"]').click();
+  await expect(page.locator('[data-lab-view="list"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('grid opens an empty view and the other views remain available', async ({ page }) => {
+  await page.goto('/lab/');
   await page.locator('[data-lab-view="grid"]').click();
+  await expect(page.locator('[data-lab-root]')).toHaveAttribute('data-view', 'grid');
+  await expect(page.locator('[data-lab-stage]')).toBeHidden();
   await expect(page.locator('[data-lab-view="grid"]')).toHaveAttribute('aria-pressed', 'true');
-});
-
-test('grid keeps its view controls available after scrolling', async ({ page }) => {
-  await page.goto('/lab/');
-  await page.locator('[data-lab-view="grid"]').click();
-  const controls = page.locator('[data-lab-controls]');
-  await expect(controls).toHaveCSS('position', 'fixed');
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect(controls).toBeInViewport();
-  await page.locator('[data-lab-view="wheel"]').click();
-  await expect(page.locator('[data-lab-root]')).toHaveAttribute('data-view', 'wheel');
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-});
-
-test('grid hides its introduction visually while retaining the page heading', async ({ page }) => {
-  await page.goto('/lab/');
-  await page.locator('[data-lab-view="grid"]').click();
-  const header = page.locator('.lab__header');
-  await expect(header).toHaveCSS('clip-path', 'inset(50%)');
-  await expect(page.getByRole('heading', { name: 'Lab', exact: true })).toHaveCount(1);
+  await page.locator('[data-lab-view="list"]').click();
+  await expect(page.locator('[data-lab-stage]')).toBeVisible();
+  await expect(page.locator('[data-lab-root]')).toHaveAttribute('data-view', 'list');
 });
 
 test('mobile list-to-wheel transition animates repeated edge projects', async ({ page }) => {
@@ -203,18 +192,18 @@ test('the wheel responds to arrow keys without moving focus', async ({ page }) =
 
 test('view controls are reachable and operable from the keyboard', async ({ page }) => {
   await page.goto('/lab/');
-  const grid = page.locator('[data-lab-view="grid"]');
-  await grid.focus();
+  const list = page.locator('[data-lab-view="list"]');
+  await list.focus();
   await page.keyboard.press('Enter');
-  await expect(grid).toHaveAttribute('aria-pressed', 'true');
-  await expect(grid).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
+  await expect(list).toHaveAttribute('aria-pressed', 'true');
+  await expect(list).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.locator('[data-lab-view="wheel"]')).toBeFocused();
 });
 
 test('client-side return to Lab recreates functioning controls', async ({ page }) => {
   await page.goto('/lab/');
-  await page.locator('[data-lab-view="grid"]').click();
+  await page.locator('[data-lab-view="list"]').click();
   await page.locator('.navigation a[href="/about/"]').click();
   await expect(page).toHaveURL(/\/about\/$/);
   await page.locator('.navigation a[href="/lab/"]').click();
@@ -227,9 +216,9 @@ test('client-side return to Lab recreates functioning controls', async ({ page }
 test('mobile controls remain usable without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/lab/');
-  const grid = page.locator('[data-lab-view="grid"]');
-  await grid.click();
-  await expect(grid).toHaveAttribute('aria-pressed', 'true');
+  const list = page.locator('[data-lab-view="list"]');
+  await list.click();
+  await expect(list).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
@@ -331,9 +320,9 @@ test('dragging from a project link does not activate it; a click does', async ({
 test('reduced-motion users can still change layouts', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/lab/');
-  const grid = page.locator('[data-lab-view="grid"]');
-  await grid.click();
-  await expect(grid).toHaveAttribute('aria-pressed', 'true');
+  const wheel = page.locator('[data-lab-view="wheel"]');
+  await wheel.click();
+  await expect(wheel).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-lab-item]')).toHaveCount(11);
 });
 

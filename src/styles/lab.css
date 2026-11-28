@@ -225,51 +225,6 @@
   display: none;
 }
 
-.lab[data-view='grid'] .lab__items {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-  gap: clamp(2rem, 3vw, 3rem) clamp(1rem, 2vw, 1.75rem);
-}
-
-.lab[data-view='grid'] {
-  padding-bottom: 7rem;
-}
-
-.lab[data-view='grid'] .lab__card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  column-gap: 1rem;
-}
-
-.lab[data-view='grid'] .lab__media {
-  grid-column: 1 / -1;
-  margin-bottom: 0.9rem;
-  border: 1px solid var(--border);
-  border-radius: 0.35rem;
-  aspect-ratio: 4 / 3;
-}
-
-.lab[data-view='grid'] .lab__number {
-  display: none;
-}
-
-.lab[data-view='grid'] .lab__title {
-  font-size: clamp(1.15rem, 1rem + 0.7vw, 1.6rem);
-  font-weight: 400;
-}
-
-.lab[data-view='grid'] .lab__description {
-  display: none;
-}
-
-.lab[data-view='grid'].is-ready .lab__controls:not([hidden]) {
-  position: fixed;
-  bottom: max(1.25rem, env(safe-area-inset-bottom));
-  left: 50%;
-  margin: 0;
-  transform: translateX(-50%);
-}
-
 .lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__stage {
   height: 100svh;
   overflow: hidden;
@@ -293,7 +248,8 @@
   border: 0;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__controls:not([hidden]) {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready, [data-view='grid'])
+  .lab__controls:not([hidden]) {
   position: fixed;
   z-index: 20;
   bottom: max(1.25rem, env(safe-area-inset-bottom));

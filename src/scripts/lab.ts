@@ -1,8 +1,4 @@
 import { gsap } from 'gsap';
-import { Flip } from 'gsap/Flip';
-
-gsap.registerPlugin(Flip);
-
 type LabView = 'wheel' | 'list' | 'grid';
 
 let dispose: (() => void) | undefined;
@@ -58,7 +54,6 @@ function mountLab() {
   const wheel = { position: 0 };
   const shape = { progress: view === 'wheel' ? 1 : 0 };
   let targetPosition = 0;
-  let flip: gsap.core.Timeline | undefined;
   let pointerStart: number | null = null;
   let pointerId: number | null = null;
   let pointerMoved = false;
@@ -85,7 +80,6 @@ function mountLab() {
     }
   }
 
-  // Transform values are written to outer items, leaving Flip free to animate the inner cards.
   function renderWheel() {
     if (!stage || !isCarousel()) return;
     const selected = mod(Math.round(wheel.position));
@@ -99,7 +93,7 @@ function mountLab() {
       width < 680
         ? Math.max(44, Math.min(height * 0.09, 52))
         : Math.max(48, Math.min(height * 0.1, 78));
-    const angleStep = (Math.PI * 2) / (items.length * 4.5);
+    const angleStep = (Math.PI * 2) / (items.length * (width < 680 ? 4.9 : 4.5));
     const radius = spacing / Math.sin(angleStep);
     items.forEach((item, index) => {
       const nearest = index + Math.round((wheel.position - index) / items.length) * items.length;
@@ -145,24 +139,17 @@ function mountLab() {
     drawWheel(true);
   }
 
-  // Flip captures before layout changes and animates the same card nodes into their new slots.
-  // https://gsap.com/docs/v3/Plugins/Flip/
   function setView(nextView: LabView, animate = true) {
-    if (!root) return;
-    const previousView = view;
-    const carouselTransition = isCarousel() && nextView !== 'grid' && !reducedMotion.matches;
+    if (!root || !stage) return;
+    const carouselTransition =
+      isCarousel() && nextView !== 'grid' && !reducedMotion.matches && animate;
     clearTimeout(wheelSettle);
-    const snapshot =
-      animate && !reducedMotion.matches && !carouselTransition
-        ? Flip.getState(cards, { kill: false } as Flip.FlipStateVars & { kill: boolean })
-        : undefined;
-    flip?.kill();
     gsap.killTweensOf(wheel);
     gsap.killTweensOf(shape);
     view = nextView;
     root.classList.toggle('is-ready', !reducedMotion.matches);
     root.dataset.view = view;
-    if (previousView === 'grid' && isCarousel()) window.scrollTo({ top: 0, behavior: 'instant' });
+    stage.hidden = view === 'grid';
     buttons.forEach((button) =>
       button.setAttribute('aria-pressed', String(button.dataset.labView === view)),
     );
@@ -194,16 +181,7 @@ function mountLab() {
       shape.progress = view === 'wheel' ? 1 : 0;
       drawWheel(false);
     } else gsap.set(items, { clearProps: 'transform,opacity,zIndex' });
-    if (snapshot) {
-      root.classList.add('is-transitioning');
-      flip = Flip.from(snapshot, {
-        duration: 0.65,
-        ease: 'power2.inOut',
-        absolute: true,
-        stagger: 0.02,
-        onComplete: () => root.classList.remove('is-transitioning'),
-      });
-    } else root.classList.remove('is-transitioning');
+    root.classList.remove('is-transitioning');
   }
 
   buttons.forEach((button) => {
@@ -381,7 +359,6 @@ function mountLab() {
     clearTimeout(clickReset);
     clearTimeout(wheelSettle);
     resize.disconnect();
-    flip?.kill();
     gsap.killTweensOf(wheel);
     gsap.killTweensOf(shape);
     gsap.killTweensOf([...items, ...cards]);
