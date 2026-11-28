@@ -14,16 +14,13 @@ function mountLab() {
   const root = document.querySelector<HTMLElement>('[data-lab-root]');
   const stage = root?.querySelector<HTMLElement>('[data-lab-stage]');
   const controls = root?.querySelector<HTMLElement>('[data-lab-controls]');
-  const steps = root?.querySelector<HTMLElement>('[data-lab-steps]');
   const status = root?.querySelector<HTMLElement>('[data-lab-status]');
-  if (!root || !stage || !controls || !steps || !status) return;
+  if (!root || !stage || !controls || !status) return;
 
   const items = Array.from(root.querySelectorAll<HTMLElement>('[data-lab-item]'));
   const cards = Array.from(root.querySelectorAll<HTMLElement>('[data-lab-card]'));
   const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-lab-view]'));
-  const prev = root.querySelector<HTMLButtonElement>('[data-lab-prev]');
-  const next = root.querySelector<HTMLButtonElement>('[data-lab-next]');
-  if (!items.length || !prev || !next) return;
+  if (!items.length) return;
   const track = root.querySelector<HTMLElement>('[data-lab-items]');
   if (!track) return;
   // The additional copies are visual only: navigation and reading order remain unique.
@@ -34,12 +31,16 @@ function mountLab() {
       copy.removeAttribute('data-lab-item');
       copy.removeAttribute('data-id');
       copy.setAttribute('aria-hidden', 'true');
-      copy.inert = true;
       copy.querySelectorAll('[id]').forEach((element) => element.removeAttribute('id'));
       copy
         .querySelectorAll('[data-lab-card]')
         .forEach((element) => element.removeAttribute('data-lab-card'));
       copy.querySelectorAll('a').forEach((anchor) => anchor.removeAttribute('href'));
+      copy
+        .querySelectorAll<HTMLElement>('a, button, input, select, textarea, [tabindex]')
+        .forEach((element) => {
+          element.tabIndex = -1;
+        });
       track.append(copy);
       return { element: copy, cycle };
     }),
@@ -61,13 +62,16 @@ function mountLab() {
   let pointerId: number | null = null;
   let pointerMoved = false;
   let clickReset: ReturnType<typeof setTimeout> | undefined;
-  let lastWheel = 0;
+  let wheelSettle: ReturnType<typeof setTimeout> | undefined;
 
   const mod = (value: number) => ((value % items.length) + items.length) % items.length;
 
   function updateSelected(announce = false) {
     items.forEach((item, index) => {
       item.toggleAttribute('data-active', index === current);
+      copies[index].forEach(({ element }) =>
+        element.toggleAttribute('data-active', index === current),
+      );
     });
     const media = items[current].querySelector('.lab__media');
     preview.replaceChildren(...(media ? [media.cloneNode(true)] : []));
@@ -80,12 +84,16 @@ function mountLab() {
   // Transform values are written to outer items, leaving Flip free to animate the inner cards.
   function renderWheel() {
     if (!stage || view !== 'wheel') return;
+    const selected = mod(Math.round(wheel.position));
+    if (selected !== current) {
+      current = selected;
+      updateSelected();
+    }
     const width = stage.clientWidth;
     const height = stage.clientHeight;
-    const radiusX = Math.max(460, Math.min(width * 0.7, 1000));
     const spacing = Math.max(48, Math.min(height * 0.1, width < 680 ? 58 : 78));
-    const angleStep = (Math.PI * 2) / (items.length * 6);
-    const radiusY = spacing / Math.sin(angleStep);
+    const angleStep = (Math.PI * 2) / (items.length * 4.5);
+    const radius = spacing / Math.sin(angleStep);
     items.forEach((item, index) => {
       const nearest = index + Math.round((wheel.position - index) / items.length) * items.length;
       const instances = [{ element: item, cycle: 0 }, ...(items.length > 1 ? copies[index] : [])];
@@ -94,12 +102,12 @@ function mountLab() {
         const angle = distance * angleStep;
         const depth = Math.cos(angle);
         gsap.set(element, {
-          x: (depth - 1) * radiusX,
-          y: Math.sin(angle) * radiusY,
+          x: (depth - 1) * radius,
+          y: Math.sin(angle) * radius,
           yPercent: -50,
           rotation: angle * (180 / Math.PI),
           transformOrigin: 'left center',
-          opacity: depth > 0 ? 0.42 + 0.58 * Math.max(0, 1 - Math.abs(distance) * 0.12) : 0,
+          opacity: depth > 0 ? 1 : 0,
           zIndex: Math.round(depth * 100) + 101,
         });
       });
@@ -123,7 +131,8 @@ function mountLab() {
 
   function move(direction: number) {
     if (view !== 'wheel' || items.length < 2) return;
-    targetPosition += direction;
+    clearTimeout(wheelSettle);
+    targetPosition = Math.round(targetPosition) + direction;
     current = mod(targetPosition);
     updateSelected(true);
     drawWheel(true);
@@ -132,7 +141,8 @@ function mountLab() {
   // Flip captures before layout changes and animates the same card nodes into their new slots.
   // https://gsap.com/docs/v3/Plugins/Flip/
   function setView(nextView: LabView, animate = true) {
-    if (!root || !steps) return;
+    if (!root) return;
+    clearTimeout(wheelSettle);
     const snapshot =
       animate && !reducedMotion.matches
         ? Flip.getState(cards, { kill: false } as Flip.FlipStateVars & { kill: boolean })
@@ -144,7 +154,6 @@ function mountLab() {
     buttons.forEach((button) =>
       button.setAttribute('aria-pressed', String(button.dataset.labView === view)),
     );
-    steps.hidden = view !== 'wheel' || items.length < 2;
     if (view === 'wheel') {
       stage?.setAttribute('tabindex', '0');
       stage?.setAttribute('role', 'group');
@@ -183,9 +192,6 @@ function mountLab() {
       { signal },
     );
   });
-  prev.addEventListener('click', () => move(-1), { signal });
-  next.addEventListener('click', () => move(1), { signal });
-
   stage.addEventListener(
     'pointerdown',
     (event) => {
@@ -199,6 +205,7 @@ function mountLab() {
       pointerStart = event.clientY;
       pointerId = event.pointerId;
       pointerMoved = false;
+      clearTimeout(wheelSettle);
       if (event.target === stage) stage.focus({ preventScroll: true });
       gsap.killTweensOf(wheel);
       targetPosition = Math.round(wheel.position);
@@ -256,10 +263,19 @@ function mountLab() {
       if (view !== 'wheel' || event.ctrlKey || event.metaKey) return;
       const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
       event.preventDefault();
-      if (performance.now() - lastWheel < 250) return;
-      lastWheel = performance.now();
       const delta = horizontal ? event.deltaX : event.deltaY;
-      move((delta > 0 ? 1 : -1) * Math.min(3, Math.max(1, Math.round(Math.abs(delta) / 120))));
+      const pixels =
+        delta * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? stage.clientHeight : 1);
+      if (!pixels || items.length < 2) return;
+      targetPosition += Math.max(-3, Math.min(3, pixels / 120));
+      drawWheel(true);
+      clearTimeout(wheelSettle);
+      wheelSettle = setTimeout(() => {
+        targetPosition = Math.round(targetPosition);
+        current = mod(targetPosition);
+        updateSelected(true);
+        drawWheel(true);
+      }, 180);
     },
     { passive: false, signal },
   );
@@ -313,6 +329,7 @@ function mountLab() {
   dispose = () => {
     controller.abort();
     clearTimeout(clickReset);
+    clearTimeout(wheelSettle);
     resize.disconnect();
     flip?.kill();
     gsap.killTweensOf(wheel);

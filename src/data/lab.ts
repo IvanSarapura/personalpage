@@ -15,7 +15,7 @@ export interface LabProject {
 // Demonstration entries: replace with verified projects and media when available.
 const exampleTitles = [
   'Pocket Pal',
-  'Live Coursors',
+  'Live Cursors',
   'Dial',
   'Polka Dots',
   'Heart',

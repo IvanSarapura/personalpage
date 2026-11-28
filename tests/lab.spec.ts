@@ -1,5 +1,76 @@
 import { expect, test } from '@playwright/test';
 
+test('desktop navigation stays dimmed during a page swap', async ({ page }) => {
+  await page.goto('/about/');
+  const nav = page.locator('.navigation');
+  await nav.getByRole('link', { name: 'Lab' }).hover();
+  await expect
+    .poll(() =>
+      nav.getByRole('link', { name: 'About' }).evaluate((el) => getComputedStyle(el).opacity),
+    )
+    .toBe('0.4');
+  await page.evaluate(() => {
+    const samples: number[] = [];
+    Object.assign(window, { navOpacitySamples: samples });
+    document.addEventListener(
+      'astro:after-swap',
+      () => {
+        const sample = () => {
+          const link = document.querySelector('.navigation a[href="/about/"]');
+          if (link) samples.push(Number(getComputedStyle(link).opacity));
+          if (samples.length < 20) requestAnimationFrame(sample);
+        };
+        sample();
+      },
+      { once: true },
+    );
+  });
+  await nav.getByRole('link', { name: 'Lab' }).click();
+  await page.waitForURL('**/lab/');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { navOpacitySamples: number[] }).navOpacitySamples.length,
+      ),
+    )
+    .toBeGreaterThanOrEqual(20);
+  const samples = await page.evaluate(
+    () => (window as unknown as { navOpacitySamples: number[] }).navOpacitySamples,
+  );
+  expect(Math.max(...samples)).toBeLessThan(0.5);
+});
+
+test('desktop navigation dims other links on hover', async ({ page }) => {
+  await page.goto('/lab/');
+  const nav = page.locator('.navigation');
+  await nav.getByRole('link', { name: 'About' }).hover();
+  await expect
+    .poll(() =>
+      nav.getByRole('link', { name: 'Lab' }).evaluate((el) => getComputedStyle(el).opacity),
+    )
+    .toBe('0.4');
+});
+
+test('wheel highlights the selected and hovered project titles', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/lab/');
+  const items = page.locator('[data-lab-item]');
+  const active = items.filter({ has: page.getByRole('heading', { name: 'Pocket Pal' }) });
+  const other = items.filter({ has: page.getByRole('heading', { name: 'Live Cursors' }) });
+  await page.mouse.move(1000, 50);
+  const activeColor = await active
+    .locator('.lab__title')
+    .evaluate((el) => getComputedStyle(el).color);
+  const mutedColor = await other
+    .locator('.lab__title')
+    .evaluate((el) => getComputedStyle(el).color);
+  expect(mutedColor).not.toBe(activeColor);
+  await other.locator('.lab__title').hover();
+  await expect
+    .poll(() => other.locator('.lab__title').evaluate((el) => getComputedStyle(el).color))
+    .toBe(activeColor);
+});
+
 test('the three views retain the same projects and can be switched repeatedly', async ({
   page,
 }) => {
@@ -31,15 +102,29 @@ test('view controls remain clickable while projects are animating', async ({ pag
   await expect(page.locator('[data-lab-view="grid"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('wheel controls are available and update the current project', async ({ page }) => {
+test('view selector uses uppercase labels and arrow buttons are absent', async ({ page }) => {
   await page.goto('/lab/');
-  await page.locator('[data-lab-view="wheel"]').click();
-  const status = page.locator('[data-lab-status]');
-  await page.locator('[data-lab-next]').click();
-  await expect(status).not.toBeEmpty();
-  const afterNext = await status.textContent();
-  await page.locator('[data-lab-prev]').click();
-  await expect(status).not.toHaveText(afterNext ?? '');
+  await expect(page.locator('[data-lab-view]')).toHaveText(['LIST', 'WHEEL', 'GRID']);
+  await expect(page.locator('[data-lab-prev], [data-lab-next]')).toHaveCount(0);
+});
+
+test('wheel settles the selected project horizontally after fractional scrolling', async ({
+  page,
+}) => {
+  await page.goto('/lab/');
+  const stage = page.locator('[data-lab-stage]');
+  await stage.hover({ position: { x: 500, y: 300 } });
+  await page.mouse.wheel(0, 180);
+  const selected = page.locator('[data-lab-item][data-active]');
+  await expect(selected).toContainText('Dial');
+  await expect
+    .poll(async () =>
+      selected.evaluate((item) => {
+        const transform = new DOMMatrix(getComputedStyle(item).transform);
+        return Math.abs(Math.atan2(transform.b, transform.a));
+      }),
+    )
+    .toBeLessThan(0.001);
 });
 
 test('the wheel responds to arrow keys without moving focus', async ({ page }) => {

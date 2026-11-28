@@ -11,14 +11,15 @@ import '../styles/lab.css';
     <p class="lab__notice">Proyectos de ejemplo; el contenido definitivo está en preparación.</p>
   </header>
   <div class="lab__controls" data-lab-controls role="group" aria-label="Vista de proyectos" hidden>
+    <span class="lab__controls-indicator" aria-hidden="true"></span>
     <button type="button" data-lab-view="list" aria-pressed="true">
-      List
+      LIST
     </button>
     <button type="button" data-lab-view="wheel" aria-pressed="false">
-      Wheel
+      WHEEL
     </button>
     <button type="button" data-lab-view="grid" aria-pressed="false">
-      Grid
+      GRID
     </button>
   </div>
   <div class="lab__stage" data-lab-stage>
@@ -53,14 +54,6 @@ import '../styles/lab.css';
         </li>
       ))}
     </ul>
-  </div>
-  <div class="lab__steps" data-lab-steps hidden>
-    <button type="button" data-lab-prev aria-label="Proyecto anterior">
-      ↑
-    </button>
-    <button type="button" data-lab-next aria-label="Proyecto siguiente">
-      ↓
-    </button>
   </div>
   <p class="lab__status" data-lab-status aria-live="polite" aria-atomic="true"></p>
 </section>

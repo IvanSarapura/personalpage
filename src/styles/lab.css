@@ -35,38 +35,77 @@
   z-index: 20;
   display: flex;
   width: fit-content;
-  gap: 0.2rem;
-  padding: 0.25rem;
+  padding: 0.2rem;
   margin-block: 1.5rem;
   border: 1px solid var(--lab-line);
-  border-radius: 0.4rem;
+  border-radius: 0.35rem;
   background: var(--surface);
 }
 
-.lab__controls button,
-.lab__steps button {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  border: 0;
-  border-radius: 0.25rem;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
+.lab__controls-indicator {
+  position: absolute;
+  top: 0.2rem;
+  bottom: 0.2rem;
+  left: 0.2rem;
+  width: 3.5rem;
+  border-radius: 0.2rem;
+  background: var(--surface-active);
+  pointer-events: none;
+}
+
+.lab__controls:has([data-lab-view='wheel'][aria-pressed='true']) .lab__controls-indicator {
+  transform: translateX(100%);
+}
+
+.lab__controls:has([data-lab-view='grid'][aria-pressed='true']) .lab__controls-indicator {
+  transform: translateX(200%);
 }
 
 .lab__controls button {
-  padding-inline: 0.8rem;
-  font-size: 0.8rem;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.2rem;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 0.7rem;
+  cursor: pointer;
 }
 
 .lab__controls button[aria-pressed='true'] {
-  background: var(--surface-active);
-  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+}
+
+@media (hover: hover) {
+  .lab__controls button:hover {
+    color: var(--text);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lab__controls button {
+    transition: color 260ms ease;
+  }
+  .lab__controls-indicator {
+    transition:
+      transform 220ms ease,
+      background-color 260ms ease;
+  }
+}
+
+@media (forced-colors: active) {
+  .lab__controls button[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 .lab__controls button:focus-visible,
-.lab__steps button:focus-visible,
 .lab__stage:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 3px;
@@ -267,13 +306,28 @@
 
 .lab[data-view='wheel'] .lab__item--clone {
   display: block;
-  pointer-events: none;
+}
+
+.lab[data-view='wheel'] .lab__item {
+  color: var(--color-muted);
+}
+
+.lab[data-view='wheel'] .lab__item[data-active],
+.lab[data-view='wheel'] .lab__item:focus-within {
+  color: var(--text);
+}
+
+@media (hover: hover) {
+  .lab[data-view='wheel'] .lab__item:hover {
+    color: var(--text);
+  }
 }
 
 .lab[data-view='wheel'] .lab__card {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  color: inherit;
 }
 
 .lab[data-view='wheel'] .lab__title {
@@ -317,26 +371,6 @@
   border-radius: 0.35rem;
 }
 
-.lab[data-view='wheel'] .lab__steps:not([hidden]) {
-  position: fixed;
-  z-index: 5;
-  right: 1.5rem;
-  bottom: max(1.25rem, env(safe-area-inset-bottom));
-  margin: 0;
-}
-
-.lab__steps:not([hidden]) {
-  display: flex;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-
-.lab__steps button {
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-
 .lab__status {
   position: absolute;
   width: 1px;
@@ -375,9 +409,5 @@
   }
   .lab[data-view='wheel'] .lab__preview {
     display: none;
-  }
-  .lab[data-view='wheel'] .lab__steps:not([hidden]) {
-    right: 1rem;
-    bottom: calc(5rem + env(safe-area-inset-bottom));
   }
 }
