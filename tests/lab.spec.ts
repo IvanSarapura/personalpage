@@ -102,6 +102,47 @@ test('view controls remain clickable while projects are animating', async ({ pag
   await expect(page.locator('[data-lab-view="grid"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('grid keeps its view controls available after scrolling', async ({ page }) => {
+  await page.goto('/lab/');
+  await page.locator('[data-lab-view="grid"]').click();
+  const controls = page.locator('[data-lab-controls]');
+  await expect(controls).toHaveCSS('position', 'fixed');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(controls).toBeInViewport();
+  await page.locator('[data-lab-view="wheel"]').click();
+  await expect(page.locator('[data-lab-root]')).toHaveAttribute('data-view', 'wheel');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('grid hides its introduction visually while retaining the page heading', async ({ page }) => {
+  await page.goto('/lab/');
+  await page.locator('[data-lab-view="grid"]').click();
+  const header = page.locator('.lab__header');
+  await expect(header).toHaveCSS('clip-path', 'inset(50%)');
+  await expect(page.getByRole('heading', { name: 'Lab', exact: true })).toHaveCount(1);
+});
+
+test('mobile list-to-wheel transition animates repeated edge projects', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/lab/');
+  await page.locator('[data-lab-view="list"]').click();
+  await expect(page.locator('[data-lab-root]')).not.toHaveClass(/is-transitioning/);
+  const clone = page.locator('.lab__item--clone').filter({ hasText: 'Paper Posters' }).nth(3);
+  const before = await clone.locator('.lab__card').boundingBox();
+  expect(before).not.toBeNull();
+  await page.locator('[data-lab-view="wheel"]').click();
+  await expect(page.locator('[data-lab-root]')).toHaveClass(/is-transitioning/);
+  const during = await clone.locator('.lab__card').boundingBox();
+  await expect(page.locator('[data-lab-root]')).not.toHaveClass(/is-transitioning/);
+  const after = await clone.locator('.lab__card').boundingBox();
+  expect(during).not.toBeNull();
+  expect(after).not.toBeNull();
+  if (before && during && after) {
+    expect(Math.abs(before.x - after.x)).toBeGreaterThan(2);
+    expect(Math.abs(during.x - before.x)).toBeLessThan(Math.abs(after.x - before.x));
+  }
+});
+
 test('list view aligns projects vertically and supports wheel navigation', async ({ page }) => {
   await page.goto('/lab/');
   await page.locator('[data-lab-view="list"]').click();

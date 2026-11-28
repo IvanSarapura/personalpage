@@ -56,6 +56,7 @@ function mountLab() {
   let current = 0;
   let view: LabView = reducedMotion.matches ? 'list' : 'wheel';
   const wheel = { position: 0 };
+  const shape = { progress: view === 'wheel' ? 1 : 0 };
   let targetPosition = 0;
   let flip: gsap.core.Timeline | undefined;
   let pointerStart: number | null = null;
@@ -108,12 +109,12 @@ function mountLab() {
         const angle = distance * angleStep;
         const depth = Math.cos(angle);
         gsap.set(element, {
-          x: view === 'wheel' ? (depth - 1) * radius : 0,
-          y: view === 'wheel' ? Math.sin(angle) * radius : distance * spacing,
+          x: (depth - 1) * radius * shape.progress,
+          y: gsap.utils.interpolate(distance * spacing, Math.sin(angle) * radius, shape.progress),
           yPercent: -50,
-          rotation: view === 'wheel' ? angle * (180 / Math.PI) : 0,
+          rotation: angle * (180 / Math.PI) * shape.progress,
           transformOrigin: 'left center',
-          opacity: view === 'list' || depth > 0 ? 1 : 0,
+          opacity: depth > 0 ? 1 : 1 - shape.progress,
           zIndex: Math.round(depth * 100) + 101,
         });
       });
@@ -148,16 +149,20 @@ function mountLab() {
   // https://gsap.com/docs/v3/Plugins/Flip/
   function setView(nextView: LabView, animate = true) {
     if (!root) return;
+    const previousView = view;
+    const carouselTransition = isCarousel() && nextView !== 'grid' && !reducedMotion.matches;
     clearTimeout(wheelSettle);
     const snapshot =
-      animate && !reducedMotion.matches
+      animate && !reducedMotion.matches && !carouselTransition
         ? Flip.getState(cards, { kill: false } as Flip.FlipStateVars & { kill: boolean })
         : undefined;
     flip?.kill();
     gsap.killTweensOf(wheel);
+    gsap.killTweensOf(shape);
     view = nextView;
     root.classList.toggle('is-ready', !reducedMotion.matches);
     root.dataset.view = view;
+    if (previousView === 'grid' && isCarousel()) window.scrollTo({ top: 0, behavior: 'instant' });
     buttons.forEach((button) =>
       button.setAttribute('aria-pressed', String(button.dataset.labView === view)),
     );
@@ -173,15 +178,29 @@ function mountLab() {
       stage?.removeAttribute('role');
       stage?.removeAttribute('aria-label');
     }
-    if (isCarousel()) drawWheel(false);
-    else gsap.set(items, { clearProps: 'transform,opacity,zIndex' });
+    if (carouselTransition) {
+      root.classList.add('is-transitioning');
+      gsap.to(shape, {
+        progress: view === 'wheel' ? 1 : 0,
+        duration: 0.65,
+        ease: 'power2.inOut',
+        onUpdate: renderWheel,
+        onComplete: () => root.classList.remove('is-transitioning'),
+      });
+      renderWheel();
+      return;
+    }
+    if (isCarousel()) {
+      shape.progress = view === 'wheel' ? 1 : 0;
+      drawWheel(false);
+    } else gsap.set(items, { clearProps: 'transform,opacity,zIndex' });
     if (snapshot) {
       root.classList.add('is-transitioning');
       flip = Flip.from(snapshot, {
-        duration: 0.55,
+        duration: 0.65,
         ease: 'power2.inOut',
         absolute: true,
-        stagger: 0.015,
+        stagger: 0.02,
         onComplete: () => root.classList.remove('is-transitioning'),
       });
     } else root.classList.remove('is-transitioning');
@@ -364,6 +383,7 @@ function mountLab() {
     resize.disconnect();
     flip?.kill();
     gsap.killTweensOf(wheel);
+    gsap.killTweensOf(shape);
     gsap.killTweensOf([...items, ...cards]);
     gsap.set([...items, ...cards], { clearProps: 'all' });
     copies.flat().forEach(({ element }) => element.remove());
