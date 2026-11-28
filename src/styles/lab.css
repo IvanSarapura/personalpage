@@ -249,19 +249,19 @@
   margin-top: 0.75rem;
 }
 
-.lab[data-view='wheel'] .lab__stage {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__stage {
   height: 100svh;
   overflow: hidden;
   touch-action: pan-x pinch-zoom;
   cursor: grab;
 }
 
-.lab[data-view='wheel'] {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) {
   width: 100%;
   padding: 0;
 }
 
-.lab[data-view='wheel'] .lab__header {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__header {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -272,7 +272,7 @@
   border: 0;
 }
 
-.lab[data-view='wheel'] .lab__controls:not([hidden]) {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__controls:not([hidden]) {
   position: fixed;
   z-index: 20;
   bottom: max(1.25rem, env(safe-area-inset-bottom));
@@ -285,18 +285,18 @@
   overflow-x: clip;
 }
 
-.lab[data-view='wheel'] .lab__stage.is-dragging {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__stage.is-dragging {
   cursor: grabbing;
 }
 
-.lab[data-view='wheel'] .lab__items {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__items {
   position: relative;
   width: 100%;
   height: 100%;
   display: block;
 }
 
-.lab[data-view='wheel'] .lab__item {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item {
   position: absolute;
   top: 50%;
   left: clamp(2.5rem, 8vw, 7rem);
@@ -304,48 +304,59 @@
   max-width: min(80vw, 44rem);
 }
 
-.lab[data-view='wheel'] .lab__item--clone {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item--clone {
   display: block;
 }
 
-.lab[data-view='wheel'] .lab__item {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item {
   color: var(--color-muted);
 }
 
-.lab[data-view='wheel'] .lab__item[data-active],
-.lab[data-view='wheel'] .lab__item:focus-within {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item[data-active],
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item:focus-within {
   color: var(--text);
 }
 
 @media (hover: hover) {
-  .lab[data-view='wheel'] .lab__item:hover {
+  .lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item:hover {
     color: var(--text);
   }
 }
 
-.lab[data-view='wheel'] .lab__card {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__card {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   color: inherit;
 }
 
-.lab[data-view='wheel'] .lab__title {
+.lab[data-view='list'].is-ready .lab__item {
+  left: clamp(1.5rem, 2.2vw, 2rem);
+}
+
+.lab[data-view='list'].is-ready .lab__card {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__title {
   font-size: clamp(2rem, 1.35rem + 3.2vw, 4rem);
   font-weight: 400;
   letter-spacing: -0.055em;
   line-height: 1.05;
 }
 
-.lab[data-view='wheel'] :is(.lab__media, .lab__number, .lab__description) {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready)
+  :is(.lab__media, .lab__number, .lab__description) {
   display: none;
 }
 
-.lab[data-view='wheel'] .lab__category {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__category {
   display: none;
 }
 
-.lab[data-view='wheel'] .lab__item[data-active] .lab__category {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item[data-active] .lab__category {
   display: block;
   padding: 0.2rem 0.4rem;
   border-radius: 0.25rem;
@@ -356,7 +367,7 @@
   display: none;
 }
 
-.lab[data-view='wheel'] .lab__preview {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__preview {
   position: absolute;
   display: block;
   top: 50%;
@@ -366,7 +377,7 @@
   pointer-events: none;
 }
 
-.lab[data-view='wheel'] .lab__preview .lab__media {
+.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__preview .lab__media {
   display: block;
   border-radius: 0.35rem;
 }
@@ -400,14 +411,14 @@
   .lab[data-view='list'] .lab__category {
     grid-column: 2;
   }
-  .lab[data-view='wheel'] {
+  .lab:is([data-view='wheel'], [data-view='list'].is-ready) {
     padding: 0;
   }
-  .lab[data-view='wheel'] .lab__item {
+  .lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item {
     left: 2.5rem;
     max-width: calc(100vw - 3rem);
   }
-  .lab[data-view='wheel'] .lab__preview {
+  .lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__preview {
     display: none;
   }
 }

@@ -102,6 +102,27 @@ test('view controls remain clickable while projects are animating', async ({ pag
   await expect(page.locator('[data-lab-view="grid"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('list view aligns projects vertically and supports wheel navigation', async ({ page }) => {
+  await page.goto('/lab/');
+  await page.locator('[data-lab-view="list"]').click();
+  const items = page.locator('[data-lab-item]');
+  await expect(page.locator('[data-lab-root]')).toHaveAttribute('data-view', 'list');
+  await expect
+    .poll(async () => {
+      const positions = await items.evaluateAll((elements) =>
+        elements.slice(0, 3).map((item) => {
+          const rect = item.getBoundingClientRect();
+          return { x: rect.x, y: rect.y };
+        }),
+      );
+      return Math.max(...positions.map((position) => Math.abs(position.x - positions[0].x)));
+    })
+    .toBeLessThan(1);
+  await page.locator('[data-lab-stage]').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-lab-status]')).toContainText('Live Cursors');
+});
+
 test('view selector uses uppercase labels and arrow buttons are absent', async ({ page }) => {
   await page.goto('/lab/');
   await expect(page.locator('[data-lab-view]')).toHaveText(['LIST', 'WHEEL', 'GRID']);

@@ -67,6 +67,7 @@ function mountLab() {
   let wheelSettle: ReturnType<typeof setTimeout> | undefined;
 
   const mod = (value: number) => ((value % items.length) + items.length) % items.length;
+  const isCarousel = () => view === 'wheel' || (view === 'list' && !reducedMotion.matches);
 
   function updateSelected(announce = false) {
     items.forEach((item, index) => {
@@ -85,7 +86,7 @@ function mountLab() {
 
   // Transform values are written to outer items, leaving Flip free to animate the inner cards.
   function renderWheel() {
-    if (!stage || view !== 'wheel') return;
+    if (!stage || !isCarousel()) return;
     const selected = mod(Math.round(wheel.position));
     if (selected !== current) {
       current = selected;
@@ -107,12 +108,12 @@ function mountLab() {
         const angle = distance * angleStep;
         const depth = Math.cos(angle);
         gsap.set(element, {
-          x: (depth - 1) * radius,
-          y: Math.sin(angle) * radius,
+          x: view === 'wheel' ? (depth - 1) * radius : 0,
+          y: view === 'wheel' ? Math.sin(angle) * radius : distance * spacing,
           yPercent: -50,
-          rotation: angle * (180 / Math.PI),
+          rotation: view === 'wheel' ? angle * (180 / Math.PI) : 0,
           transformOrigin: 'left center',
-          opacity: depth > 0 ? 1 : 0,
+          opacity: view === 'list' || depth > 0 ? 1 : 0,
           zIndex: Math.round(depth * 100) + 101,
         });
       });
@@ -135,7 +136,7 @@ function mountLab() {
   }
 
   function move(direction: number) {
-    if (view !== 'wheel' || items.length < 2) return;
+    if (!isCarousel() || items.length < 2) return;
     clearTimeout(wheelSettle);
     targetPosition = Math.round(targetPosition) + direction;
     current = mod(targetPosition);
@@ -155,11 +156,12 @@ function mountLab() {
     flip?.kill();
     gsap.killTweensOf(wheel);
     view = nextView;
+    root.classList.toggle('is-ready', !reducedMotion.matches);
     root.dataset.view = view;
     buttons.forEach((button) =>
       button.setAttribute('aria-pressed', String(button.dataset.labView === view)),
     );
-    if (view === 'wheel') {
+    if (isCarousel()) {
       stage?.setAttribute('tabindex', '0');
       stage?.setAttribute('role', 'group');
       stage?.setAttribute(
@@ -171,7 +173,7 @@ function mountLab() {
       stage?.removeAttribute('role');
       stage?.removeAttribute('aria-label');
     }
-    if (view === 'wheel') drawWheel(false);
+    if (isCarousel()) drawWheel(false);
     else gsap.set(items, { clearProps: 'transform,opacity,zIndex' });
     if (snapshot) {
       root.classList.add('is-transitioning');
@@ -201,7 +203,7 @@ function mountLab() {
     'pointerdown',
     (event) => {
       if (
-        view !== 'wheel' ||
+        !isCarousel() ||
         !event.isPrimary ||
         event.button !== 0 ||
         (event.target instanceof Element && event.target.closest('button,input,select,textarea'))
@@ -289,7 +291,7 @@ function mountLab() {
   stage.addEventListener(
     'wheel',
     (event) => {
-      if (view !== 'wheel' || event.ctrlKey || event.metaKey) return;
+      if (!isCarousel() || event.ctrlKey || event.metaKey) return;
       const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
       event.preventDefault();
       const delta = horizontal ? event.deltaX : event.deltaY;
@@ -312,7 +314,7 @@ function mountLab() {
   stage.addEventListener(
     'keydown',
     (event) => {
-      if (event.target !== stage || view !== 'wheel') return;
+      if (event.target !== stage || !isCarousel()) return;
       if (['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].includes(event.key)) {
         event.preventDefault();
         move(event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1);
@@ -323,7 +325,7 @@ function mountLab() {
   stage.addEventListener(
     'focusin',
     (event) => {
-      if (view !== 'wheel' || !(event.target instanceof Element)) return;
+      if (!isCarousel() || !(event.target instanceof Element)) return;
       const item = event.target.closest<HTMLElement>('[data-lab-item]');
       const index = item ? items.indexOf(item) : -1;
       if (index >= 0 && index !== current) {
@@ -346,7 +348,7 @@ function mountLab() {
   reducedMotion.addEventListener(
     'change',
     () => {
-      if (reducedMotion.matches) setView('list', false);
+      setView(reducedMotion.matches ? 'list' : view, false);
     },
     { signal },
   );
