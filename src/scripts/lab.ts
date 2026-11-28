@@ -61,6 +61,8 @@ function mountLab() {
   let pointerStart: number | null = null;
   let pointerId: number | null = null;
   let pointerMoved = false;
+  let dragOrigin = 0;
+  let pointerSamples: { y: number; time: number }[] = [];
   let clickReset: ReturnType<typeof setTimeout> | undefined;
   let wheelSettle: ReturnType<typeof setTimeout> | undefined;
 
@@ -208,12 +210,12 @@ function mountLab() {
       pointerStart = event.clientY;
       pointerId = event.pointerId;
       pointerMoved = false;
+      pointerSamples = [{ y: event.clientY, time: performance.now() }];
       clearTimeout(wheelSettle);
       if (event.target === stage) stage.focus({ preventScroll: true });
       gsap.killTweensOf(wheel);
-      targetPosition = Math.round(wheel.position);
-      current = mod(targetPosition);
-      updateSelected();
+      dragOrigin = wheel.position;
+      targetPosition = wheel.position;
     },
     { signal },
   );
@@ -226,20 +228,37 @@ function mountLab() {
         if (!stage.hasPointerCapture(event.pointerId)) stage.setPointerCapture(event.pointerId);
         pointerMoved = true;
         stage.classList.add('is-dragging');
-        drawWheel(false, Math.max(-3, Math.min(3, -delta / 80)));
+        const now = performance.now();
+        pointerSamples.push({ y: event.clientY, time: now });
+        pointerSamples = pointerSamples.filter((sample) => now - sample.time <= 120);
+        wheel.position = dragOrigin - delta / 80;
+        renderWheel();
       }
     },
     { signal },
   );
   function endPointer(event: PointerEvent, cancelled: boolean) {
     if (pointerStart === null || event.pointerId !== pointerId) return;
-    const delta = event.clientY - pointerStart;
+    const now = performance.now();
+    const first = pointerSamples.find((sample) => now - sample.time <= 120);
+    const last = pointerSamples[pointerSamples.length - 1];
+    const elapsed = first && last ? last.time - first.time : 0;
+    const velocity =
+      first && last && elapsed >= 16 && now - last.time < 80 ? (last.y - first.y) / elapsed : 0;
     pointerStart = null;
     pointerId = null;
     stage?.classList.remove('is-dragging');
-    if (!cancelled && Math.abs(delta) > 40)
-      move((delta < 0 ? 1 : -1) * Math.min(3, Math.max(1, Math.round(Math.abs(delta) / 80))));
-    else drawWheel(true);
+    pointerSamples = [];
+    const momentum =
+      !cancelled && pointerMoved && !reducedMotion.matches
+        ? Math.max(-1.25, Math.min(1.25, (-velocity * 180) / 80))
+        : 0;
+    targetPosition = Math.round(wheel.position + momentum);
+    if (pointerMoved && !cancelled) {
+      current = mod(targetPosition);
+      updateSelected(true);
+    }
+    drawWheel(true);
     if (cancelled) pointerMoved = false;
     else if (pointerMoved)
       clickReset = setTimeout(() => {

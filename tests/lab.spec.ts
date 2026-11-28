@@ -203,6 +203,46 @@ test('touch dragging a project moves the wheel in both directions', async ({
   await context.close();
 });
 
+test('a touch swipe continues moving after release and settles', async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Uses Chromium touch input through CDP');
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await page.goto('/lab/');
+  const cdp = await context.newCDPSession(page);
+  const first = page.locator('[data-lab-item]').first();
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: 100, y: 422 }],
+  });
+  for (const y of [407, 392, 377, 362]) {
+    await page.waitForTimeout(35);
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: 100, y }],
+    });
+  }
+  const positionAtRelease = await first.evaluate(
+    (item) => new DOMMatrix(getComputedStyle(item).transform).f,
+  );
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect
+    .poll(async () => first.evaluate((item) => new DOMMatrix(getComputedStyle(item).transform).f))
+    .toBeLessThan(positionAtRelease - 5);
+  await expect
+    .poll(async () =>
+      page.locator('[data-lab-item][data-active]').evaluate((item) => {
+        const transform = new DOMMatrix(getComputedStyle(item).transform);
+        return Math.abs(Math.atan2(transform.b, transform.a));
+      }),
+    )
+    .toBeLessThan(0.001);
+  await context.close();
+});
+
 test('dragging from a project link does not activate it; a click does', async ({ page }) => {
   await page.goto('/lab/');
   const link = page.locator('[data-lab-item]').first().locator('.lab__title');
