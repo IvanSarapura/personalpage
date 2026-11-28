@@ -79,6 +79,25 @@ const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
           <path d="M10 20a2 2 0 0 0 4 0"></path>
         </svg>
       </button>
+      <button
+        class="mobile-search"
+        type="button"
+        disabled
+        aria-label="Búsqueda, próximamente"
+        title="Búsqueda: próximamente"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <circle cx="10.5" cy="10.5" r="6.5"></circle>
+          <path d="m16 16 4 4"></path>
+        </svg>
+      </button>
       <div class="theme-controls" role="group" aria-label="Apariencia" hidden>
         <span class="theme-indicator" aria-hidden="true"></span>
         <button
@@ -120,11 +139,177 @@ const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
           </svg>
         </button>
       </div>
+      <button
+        class="mobile-menu-button"
+        type="button"
+        aria-label="Abrir menú"
+        aria-controls="mobile-navigation"
+        aria-expanded="false"
+        hidden
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path class="menu-line menu-line--top" d="M4 8h16"></path>
+          <path class="menu-line menu-line--bottom" d="M4 16h16"></path>
+        </svg>
+      </button>
     </div>
   </div>
+  <nav id="mobile-navigation" class="mobile-navigation" aria-label="Navegación principal" hidden>
+    <button type="button" class="mobile-navigation__handle" aria-label="Cerrar menú" hidden>
+      <span aria-hidden="true"></span>
+    </button>
+    <ul>
+      {links.map(({ href, label }) => (
+        <li>
+          <a href={href} aria-current={pathname === href.replace(/\/$/, '') ? 'page' : undefined}>
+            {label}
+          </a>
+        </li>
+      ))}
+    </ul>
+    <div class="mobile-socials" aria-label="Redes sociales">
+      <span class="mobile-socials__icon mobile-socials__icon--x" role="img" aria-label="X"></span>
+      <span class="mobile-socials__icon mobile-socials__icon--instagram" role="img" aria-label="Instagram"></span>
+      <span class="mobile-socials__icon mobile-socials__icon--github" role="img" aria-label="GitHub"></span>
+    </div>
+  </nav>
+  <noscript>
+    <style>
+      @media (max-width: 850px) {
+        .mobile-navigation[hidden] {
+          display: block;
+          position: static;
+          margin-top: 1rem;
+        }
+        .site-header {
+          position: absolute;
+        }
+      }
+    </style>
+  </noscript>
 </header>
 
 <script>
+  const menuButton = document.querySelector<HTMLButtonElement>('.mobile-menu-button');
+  const mobileMenu = document.querySelector<HTMLElement>('.mobile-navigation');
+  if (menuButton && mobileMenu) {
+    const desktop = window.matchMedia('(min-width: 851px)');
+    const hasPopover = 'showPopover' in HTMLElement.prototype;
+    const handle = mobileMenu.querySelector<HTMLButtonElement>('.mobile-navigation__handle');
+    if (hasPopover) {
+      mobileMenu.setAttribute('popover', 'auto');
+      mobileMenu.hidden = false;
+      menuButton.setAttribute('popovertarget', 'mobile-navigation');
+    }
+    menuButton.hidden = false;
+    if (handle) handle.hidden = false;
+
+    function syncMenu(open: boolean) {
+      if (!menuButton) return;
+      menuButton.setAttribute('aria-expanded', String(open));
+      menuButton.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+    }
+    function closeMenu() {
+      if (!mobileMenu) return;
+      if (hasPopover && mobileMenu.matches(':popover-open')) mobileMenu.hidePopover();
+      else if (!hasPopover) mobileMenu.hidden = true;
+      syncMenu(false);
+    }
+    menuButton.addEventListener('click', () => {
+      if (!hasPopover) {
+        mobileMenu.hidden = !mobileMenu.hidden;
+        syncMenu(!mobileMenu.hidden);
+      }
+    });
+    mobileMenu.addEventListener('toggle', (event) => {
+      syncMenu((event as ToggleEvent).newState === 'open');
+    });
+    if (handle) {
+      let startY = 0;
+      let distance = 0;
+      let dragging = false;
+      let suppressClick = false;
+
+      handle.addEventListener('pointerdown', (event) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        startY = event.clientY;
+        distance = 0;
+        dragging = true;
+        suppressClick = false;
+        handle.setPointerCapture(event.pointerId);
+      });
+      handle.addEventListener('pointermove', (event) => {
+        if (!dragging || !handle.hasPointerCapture(event.pointerId)) return;
+        distance = Math.max(0, event.clientY - startY);
+        if (Math.abs(event.clientY - startY) > 6) suppressClick = true;
+        if (distance > 6) {
+          mobileMenu.classList.add('is-dragging');
+          mobileMenu.style.setProperty('--menu-drag', `${distance}px`);
+        }
+      });
+      function finishDrag(cancelled: boolean) {
+        if (!dragging || !mobileMenu) return;
+        dragging = false;
+        mobileMenu.classList.remove('is-dragging');
+        if (!cancelled && distance >= Math.min(100, mobileMenu.offsetHeight * 0.25)) {
+          suppressClick = true;
+          closeMenu();
+        }
+        mobileMenu.style.removeProperty('--menu-drag');
+      }
+      handle.addEventListener('pointerup', () => finishDrag(false));
+      handle.addEventListener('pointercancel', () => finishDrag(true));
+      handle.addEventListener('lostpointercapture', () => finishDrag(true));
+      handle.addEventListener('click', (event) => {
+        if (suppressClick && event.detail !== 0) {
+          event.preventDefault();
+          suppressClick = false;
+          return;
+        }
+        suppressClick = false;
+        closeMenu();
+        menuButton.focus();
+      });
+    }
+    mobileMenu.addEventListener('click', (event) => {
+      if ((event.target as Element).closest('a')) closeMenu();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (!hasPopover && event.key === 'Escape' && !mobileMenu.hidden) {
+        closeMenu();
+        menuButton.focus();
+      }
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (
+        !hasPopover &&
+        !mobileMenu.hidden &&
+        event.target instanceof Node &&
+        !mobileMenu.contains(event.target) &&
+        !menuButton.contains(event.target)
+      )
+        closeMenu();
+    });
+    desktop.addEventListener('change', () => {
+      if (desktop.matches) closeMenu();
+    });
+    document.addEventListener('astro:before-swap', closeMenu);
+    document.addEventListener('astro:after-swap', () => {
+      const pathname = location.pathname.replace(/\/$/, '') || '/';
+      for (const link of mobileMenu.querySelectorAll('a')) {
+        if (new URL(link.href).pathname.replace(/\/$/, '') === pathname)
+          link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+    });
+  }
   const navigation = document.querySelector<HTMLElement>('.navigation');
   if (navigation) {
     const links = navigation.querySelectorAll<HTMLAnchorElement>('a');
@@ -423,6 +608,14 @@ const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
     gap: 0.5rem;
     pointer-events: auto;
   }
+  .mobile-search,
+  .mobile-menu-button {
+    display: none;
+  }
+  .mobile-navigation[hidden],
+  .mobile-menu-button[hidden] {
+    display: none;
+  }
   .notifications {
     display: grid;
     place-items: center;
@@ -520,36 +713,192 @@ const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
       outline-offset: -2px;
     }
   }
-  @media (max-width: 680px) {
+  @media (max-width: 850px) {
     .site-header {
       padding: 1rem 1rem 0;
     }
     .header-inner {
-      grid-template-columns: 1fr 1fr;
-      row-gap: 0.75rem;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.4rem;
     }
-    .brand {
-      grid-column: 1;
-      grid-row: 1;
+    .navigation-group {
+      display: none;
     }
     .header-actions {
-      grid-column: 2;
-      grid-row: 1;
+      gap: 0.5rem;
     }
-    .navigation-group {
-      grid-column: 1 / -1;
-      grid-row: 2;
-      justify-self: center;
-      max-width: 100%;
+    .notifications,
+    .mobile-search,
+    .theme-controls button {
+      color: var(--text);
     }
-    .navigation a {
-      padding-inline: clamp(0.45rem, 3vw, 0.7rem);
-      font-size: 0.875rem;
+    .mobile-search,
+    .mobile-menu-button:not([hidden]) {
+      display: grid;
+      place-items: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 0.35rem;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .mobile-search {
+      cursor: not-allowed;
+    }
+    .mobile-menu-button {
+      cursor: pointer;
+    }
+    .menu-line {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .mobile-menu-button[aria-expanded='true'] .menu-line--top {
+      transform: translateY(4px) rotate(45deg);
+    }
+    .mobile-menu-button[aria-expanded='true'] .menu-line--bottom {
+      transform: translateY(-4px) rotate(-45deg);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .menu-line {
+        transition: transform 220ms ease;
+      }
+    }
+    .mobile-search svg {
+      width: 1.125rem;
+      height: 1.125rem;
+    }
+    .mobile-menu-button svg {
+      width: 1.375rem;
+      height: 1.375rem;
+    }
+    .mobile-navigation {
+      position: fixed;
+      inset: auto 0 0;
+      width: 100%;
+      max-width: none;
+      max-height: 85dvh;
+      min-height: min(50dvh, 24rem);
+      margin: 0;
+      padding: 0.10rem 1.5rem max(1.5rem, env(safe-area-inset-bottom));
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 1rem 1rem 0 0;
+      background: var(--surface);
+      color: var(--text);
+      pointer-events: auto;
+      font-family: 'Schibsted Grotesk', system-ui, sans-serif;
+    }
+    .mobile-navigation::backdrop {
+      background: rgb(0 0 0 / 0.35);
+    }
+    .mobile-navigation__handle {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 2.75rem;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: grab;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .mobile-navigation__handle[hidden] {
+      display: none;
+    }
+    .mobile-navigation__handle span {
+      width: 2.5rem;
+      height: 0.25rem;
+      border-radius: 999px;
+      background: var(--color-muted);
+      opacity: 0.6;
+    }
+    .mobile-navigation ul {
+      padding: 0;
+      margin: 0.5rem 0 0;
+      list-style: none;
+    }
+    .mobile-navigation a {
+      display: flex;
+      align-items: center;
+      min-height: 2.75rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.3rem;
+      color: inherit;
+      font-size: clamp(1.75rem, 1.3rem + 2vw, 2.4rem);
+      line-height: 1.15;
+      text-decoration: none;
+    }
+    .mobile-navigation a[aria-current='page'] {
+      background: var(--surface-active);
+      font-weight: 700;
+    }
+    .mobile-socials {
+      display: flex;
+      gap: 1.25rem;
+      align-items: center;
+      padding: 1.25rem 0.75rem 0;
+    }
+    .mobile-socials__icon {
+      width: 1.25rem;
+      height: 1.25rem;
+      background: var(--text);
+      mask: var(--social-icon) no-repeat center / contain;
+      forced-color-adjust: none;
+    }
+    .mobile-socials__icon--x {
+      --social-icon: url('/x-outlined.svg');
+    }
+    .mobile-socials__icon--instagram {
+      --social-icon: url('/instagram-svgrepo-com.svg');
+    }
+    .mobile-socials__icon--github {
+      --social-icon: url('/github-svgrepo-com.svg');
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .mobile-navigation[popover] {
+        opacity: 0;
+        transform: translateY(100%);
+        transition:
+          transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 260ms ease,
+          display 360ms,
+          overlay 360ms;
+        transition-behavior: allow-discrete;
+      }
+      .mobile-navigation[popover]:popover-open {
+        opacity: 1;
+        transform: translateY(var(--menu-drag, 0px));
+        @starting-style {
+          opacity: 0;
+          transform: translateY(100%);
+        }
+      }
+      .mobile-navigation[popover].is-dragging {
+        transition: none;
+      }
+      .mobile-navigation[popover]::backdrop {
+        background-color: transparent;
+        transition:
+          background-color 300ms ease,
+          display 360ms,
+          overlay 360ms;
+        transition-behavior: allow-discrete;
+      }
+      .mobile-navigation[popover]:popover-open::backdrop {
+        background-color: rgb(0 0 0 / 0.35);
+        @starting-style {
+          background-color: transparent;
+        }
+      }
     }
   }
-  @media (max-width: 380px) {
-    .navigation-group {
-      flex-wrap: wrap;
+  @media (max-width: 360px) {
+    .brand-page {
+      display: none;
     }
   }
 </style>

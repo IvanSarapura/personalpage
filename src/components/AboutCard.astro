@@ -1,0 +1,190 @@
+---
+const teeth = 20;
+const top = Array.from(
+  { length: teeth * 2 + 1 },
+  (_, i) => `${(i / (teeth * 2)) * 100}% ${i % 2 ? 1.5 : 0}%`,
+);
+const right = Array.from(
+  { length: teeth * 2 + 1 },
+  (_, i) => `${i % 2 ? 98 : 100}% ${(i / (teeth * 2)) * 100}%`,
+);
+const bottom = Array.from(
+  { length: teeth * 2 + 1 },
+  (_, i) => `${100 - (i / (teeth * 2)) * 100}% ${i % 2 ? 98.5 : 100}%`,
+);
+const left = Array.from(
+  { length: teeth * 2 + 1 },
+  (_, i) => `${i % 2 ? 2 : 0}% ${100 - (i / (teeth * 2)) * 100}%`,
+);
+const stampEdge = `polygon(${[...top, ...right, ...bottom, ...left].join(', ')})`;
+---
+
+<article class="postcard" aria-label="Iván Sarapura">
+  <div class="postcard__marks" aria-hidden="true">
+    <svg viewBox="0 0 112 72" fill="none">
+      <path
+        d="M30 47c9 6 43 6 52 0l-5 9H36zM58 47V13M59 15c8 10 15 19 18 27H59zM56 20 40 42h16zM12 62q10-5 20 0t20 0 20 0 20 0M22 69q10-5 20 0t20 0 20 0"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      ></path>
+    </svg>
+  </div>
+
+  <div class="postcard__stamp" style={`clip-path: ${stampEdge}`} aria-label="Iván Sarapura">
+    <div class="postcard__portrait" aria-hidden="true">
+      <span>IS</span>
+    </div>
+    <div class="postcard__caption">
+      Iván Sarapura <span aria-hidden="true">≋</span>
+    </div>
+  </div>
+
+  <svg class="postcard__postmark" viewBox="0 0 190 96" fill="none" aria-hidden="true">
+    <circle cx="48" cy="48" r="42" stroke="currentColor" stroke-width="1.5"></circle>
+    <circle cx="48" cy="48" r="33" stroke="currentColor"></circle>
+    <path id="about-postmark-arc" d="M11 48a37 37 0 0 1 74 0" fill="none"></path>
+    <text fill="currentColor" font-size="8" letter-spacing="1.5">
+      <textPath href="#about-postmark-arc" startOffset="50%" text-anchor="middle">
+        IVÁN SARAPURA
+      </textPath>
+    </text>
+    <path
+      d="M31 44h34M31 52h34M94 30q11-5 22 0t22 0 22 0 22 0M94 42q11-5 22 0t22 0 22 0 22 0M94 54q11-5 22 0t22 0 22 0 22 0M94 66q11-5 22 0t22 0 22 0 22 0"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+    ></path>
+  </svg>
+
+  <footer class="postcard__footer">
+    <nav class="postcard__links" aria-label="Explorar el portfolio">
+      <a href="/lab/">Lab</a>
+      <a href="/writing/">Writing</a>
+      <a href="/studio/">Studio</a>
+    </nav>
+    <a class="postcard__button" href="/contact/">
+      Contact
+    </a>
+  </footer>
+</article>
+
+<style>
+  .postcard {
+    position: relative;
+    width: min(100%, 55rem);
+    min-height: 28rem;
+    margin-top: clamp(2.5rem, 5vw, 5rem);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background: var(--surface);
+    color: var(--text);
+    font-family: 'Schibsted Grotesk', system-ui, sans-serif;
+  }
+  .postcard__marks {
+    position: absolute;
+    top: 1.5rem;
+    left: 27%;
+    width: 4.5rem;
+    opacity: 0.3;
+    transform: rotate(-5deg);
+  }
+  .postcard__stamp {
+    position: absolute;
+    top: 2rem;
+    right: 3rem;
+    width: 13rem;
+    padding: 0.6rem;
+    background: var(--background);
+    filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.14));
+  }
+  .postcard__portrait {
+    display: grid;
+    aspect-ratio: 4 / 5;
+    place-items: center;
+    background: var(--surface-active);
+    color: var(--color-muted);
+  }
+  .postcard__portrait span {
+    font-size: 4rem;
+    font-weight: 700;
+    letter-spacing: -0.08em;
+  }
+  .postcard__caption {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 0.15rem 0.1rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+  .postcard__postmark {
+    position: absolute;
+    top: 12.5rem;
+    right: 0.75rem;
+    width: 12rem;
+    color: var(--text);
+    opacity: 0.65;
+    transform: rotate(-12deg);
+    pointer-events: none;
+  }
+  .postcard__footer {
+    position: absolute;
+    right: 2rem;
+    bottom: 2rem;
+    left: 2rem;
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .postcard__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+  .postcard__links a {
+    color: inherit;
+    font-size: 0.8rem;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+  .postcard__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0.6rem 1.25rem;
+    border: 1px solid var(--text);
+    border-radius: 0.25rem;
+    background: var(--text);
+    color: var(--background);
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  @media (max-width: 480px) {
+    .postcard {
+      min-height: 25rem;
+    }
+    .postcard__stamp {
+      top: 1.5rem;
+      right: 1.5rem;
+      width: 10rem;
+    }
+    .postcard__postmark {
+      top: 10rem;
+      right: 0.25rem;
+      width: 9rem;
+    }
+    .postcard__footer {
+      right: 1.25rem;
+      bottom: 1.25rem;
+      left: 1.25rem;
+      align-items: start;
+      flex-direction: column;
+    }
+  }
+</style>
