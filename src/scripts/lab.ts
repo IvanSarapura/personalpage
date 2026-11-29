@@ -219,7 +219,18 @@ function mountLab() {
       pointerMoved = false;
       pointerSamples = [{ y: event.clientY, time: performance.now() }];
       clearTimeout(wheelSettle);
-      if (event.target === stage) stage.focus({ preventScroll: true });
+      if (
+        event.pointerType === 'touch' &&
+        !(
+          event.target instanceof Element &&
+          event.target.closest('a, button, input, select, textarea')
+        )
+      ) {
+        event.preventDefault();
+      }
+      if (event.pointerType === 'mouse' && event.target === stage) {
+        stage.focus({ preventScroll: true });
+      }
       const interruptedEntrance = entranceActive;
       gsap.killTweensOf(wheel);
       if (interruptedEntrance) {

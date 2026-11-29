@@ -223,6 +223,38 @@ test('mobile controls remain usable without horizontal overflow', async ({ page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test('mobile navigation uses larger text and remains usable on small screens', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/lab/');
+  await page.getByRole('button', { name: 'Abrir menú' }).click();
+  const menu = page.locator('.mobile-navigation');
+  await expect(menu).toBeVisible();
+  const about = menu.getByRole('link', { name: 'About' });
+  await expect(about).toHaveCSS('font-size', '32px');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await about.click();
+  await expect(page).toHaveURL(/\/about\/$/);
+});
+
+test('touching the wheel does not leave a focus outline', async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Uses Chromium mobile touch emulation');
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await page.goto('/lab/');
+  const stage = page.locator('[data-lab-stage]');
+  await stage.tap({ position: { x: 350, y: 422 } });
+  await expect(stage).not.toBeFocused();
+  await expect(page.locator('[data-lab-view="wheel"]')).toHaveCSS(
+    '-webkit-tap-highlight-color',
+    'rgba(0, 0, 0, 0)',
+  );
+  await context.close();
+});
+
 test('touch dragging a project moves the wheel in both directions', async ({
   browser,
 }, testInfo) => {

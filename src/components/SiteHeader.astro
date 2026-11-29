@@ -618,6 +618,20 @@ const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
     background: var(--surface);
     pointer-events: auto;
   }
+  @supports (backdrop-filter: blur(1px)) {
+    .site-header .navigation,
+    .site-header .theme-controls {
+      background: var(--glass-surface);
+      backdrop-filter: blur(12px);
+    }
+    @media (prefers-reduced-transparency: reduce) {
+      .site-header .navigation,
+      .site-header .theme-controls {
+        background: var(--surface);
+        backdrop-filter: none;
+      }
+    }
+  }
   .navigation a {
     position: relative;
     z-index: 1;
@@ -958,7 +972,7 @@ const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
       padding: 0.5rem 0.75rem;
       border-radius: 0.3rem;
       color: inherit;
-      font-size: clamp(1.75rem, 1.3rem + 2vw, 2.4rem);
+      font-size: clamp(2rem, 1.5rem + 2.4vw, 2.6rem);
       line-height: 1.15;
       text-decoration: none;
     }
