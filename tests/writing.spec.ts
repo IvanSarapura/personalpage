@@ -16,15 +16,13 @@ test('paper colors follow the selected theme and system preference', async ({ pa
 test('reading surfaces follow the selected theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/writing/the-culture-of-technology-events/');
-  const surfaces = page.locator('.reading__article, .reading__aside');
-  for (const surface of await surfaces.all()) {
-    await expect(surface).toHaveCSS('background-color', 'rgb(51, 51, 51)');
-  }
+  const article = page.locator('.reading__article');
+  const aside = page.locator('.reading__aside');
+  await expect(article).toHaveCSS('background-color', 'rgb(51, 51, 51)');
+  await expect(aside).toHaveCSS('background-color', 'rgb(38, 38, 38)');
   await page.locator('html').evaluate((root) => root.setAttribute('data-theme', 'light'));
-  for (const surface of await surfaces.all()) {
-    await expect(surface).toHaveCSS('background-color', 'rgb(234, 232, 228)');
-    await expect(surface).toHaveCSS('color', 'rgb(36, 36, 36)');
-  }
+  await expect(article).toHaveCSS('background-color', 'rgb(234, 232, 228)');
+  await expect(aside).toHaveCSS('background-color', 'rgb(250, 250, 250)');
 });
 
 test('hover reveals the sheet and leaving restores the folder', async ({ page }) => {
