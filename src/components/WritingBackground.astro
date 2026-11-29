@@ -21,14 +21,64 @@ const formattedDate = entry?.data.publishedAt
       entry.data.publishedAt,
     )
   : null;
+const sheetNotes = [
+  {
+    heading: 'A place for exchange',
+    paragraphs: [
+      'A gathering begins long before the first talk. It starts with an invitation to be curious, to share unfinished ideas, and to meet people whose work opens a different point of view.',
+      'Between sessions, small conversations turn a room full of strangers into a temporary community. A question becomes an introduction; an introduction becomes the beginning of something new.',
+      'The most valuable spaces make room for both expertise and uncertainty. They remind us that technology is shaped by the people who build it and by the stories they choose to share.',
+    ],
+  },
+  {
+    heading: 'Designing for connection',
+    paragraphs: [
+      'Good events are designed around the moments between the program. A generous break, a welcoming table, and time to listen can be as meaningful as any presentation.',
+      'When newcomers and experienced builders exchange ideas on equal ground, the community becomes more open. Different backgrounds bring new questions to familiar problems.',
+      'A thoughtful atmosphere does not happen by accident. It grows from small decisions that help people feel comfortable contributing, asking, and imagining together.',
+    ],
+  },
+  {
+    heading: 'What we take home',
+    paragraphs: [
+      'The impact of a gathering is often visible later: in a collaboration that begins over coffee, a new experiment, or an idea that changes the way someone approaches their work.',
+      'Communities are built through repeated acts of generosity. Sharing a lesson, listening with care, and making room for another voice can carry the energy of an event forward.',
+      'Technology moves quickly, but meaningful connection takes time. What lasts is not only the knowledge exchanged, but the trust and possibility created along the way.',
+    ],
+  },
+];
 ---
 
 <div class="writing" transition:persist="writing-background">
   <div class="writing__stack">
     <div class="writing__folder writing__folder--back" aria-hidden="true"></div>
     <input class="writing__toggle" type="checkbox" aria-label="Abrir vista previa del artículo" />
-    <div class="writing__under-sheet writing__under-sheet--middle" aria-hidden="true"></div>
-    <div class="writing__under-sheet writing__under-sheet--back" aria-hidden="true"></div>
+    {sheetNotes.slice(1).map((note, index) => (
+      <div
+        class:list={[
+          'writing__under-sheet',
+          index === 0 ? 'writing__under-sheet--middle' : 'writing__under-sheet--back',
+        ]}
+        aria-hidden="true"
+      >
+        <div class="writing__document" lang="en">
+          <div class="writing__document-meta">
+            <span>WRITING / {cover.number}</span>
+            <span>0{index + 2}</span>
+          </div>
+          <h2>{note.heading}</h2>
+          <div class="writing__document-body">
+            {note.paragraphs.map((paragraph) => (
+              <p>{paragraph}</p>
+            ))}
+          </div>
+          <div class="writing__document-footer">
+            <span>NOTES &amp; OBSERVATIONS</span>
+            <span>0{index + 2}</span>
+          </div>
+        </div>
+      </div>
+    ))}
     <div class="writing__sheet" aria-hidden="true">
       <div class="writing__document">
         <div class="writing__document-meta">
@@ -38,7 +88,10 @@ const formattedDate = entry?.data.publishedAt
         <h2>{cover.title}</h2>
         <p class="writing__document-intro">{cover.description}</p>
         <div class="writing__document-body">
-          <p>{cover.description}</p>
+          <h3>{sheetNotes[0].heading}</h3>
+          {sheetNotes[0].paragraphs.map((paragraph) => (
+            <p>{paragraph}</p>
+          ))}
         </div>
         <div class="writing__document-footer">
           <span>NOTES &amp; OBSERVATIONS</span>
@@ -46,6 +99,7 @@ const formattedDate = entry?.data.publishedAt
         </div>
       </div>
     </div>
+    <div class="writing__sheet-shadow" aria-hidden="true"></div>
     <div class="writing__folder writing__folder--front">
       <div class="writing__index">
         <span class="writing__index-label">Writing N°</span>
@@ -90,6 +144,7 @@ const formattedDate = entry?.data.publishedAt
     display: grid;
     min-height: 100dvh;
     padding: 1.5rem;
+    overflow: clip;
     place-items: center;
   }
 
@@ -118,6 +173,7 @@ const formattedDate = entry?.data.publishedAt
   }
 
   .writing__stack {
+    --writing-folder-motion: 775ms cubic-bezier(0.3, 0.5, 0.28, 1);
     position: relative;
     width: min(70vw, 22rem, 55dvh);
     aspect-ratio: 3 / 4;
@@ -178,21 +234,31 @@ const formattedDate = entry?.data.publishedAt
   }
 
   .writing__sheet,
+  .writing__sheet-shadow,
   .writing__under-sheet {
     position: absolute;
     z-index: 1;
     inset: 0.75rem 0.35rem 0.75rem auto;
     aspect-ratio: 210 / 297;
     overflow: hidden;
+  }
+
+  .writing__sheet,
+  .writing__under-sheet {
     background: var(--writing-paper);
     box-shadow: 0.1rem 0.1rem 0.3rem rgb(0 0 0 / 0.12);
   }
 
+  .writing__sheet-shadow,
   .writing__sheet {
     translate: 1.5rem;
   }
 
-  .writing__sheet::after,
+  .writing__sheet-shadow {
+    pointer-events: none;
+  }
+
+  .writing__sheet-shadow::after,
   .writing__under-sheet::after {
     position: absolute;
     z-index: 1;
@@ -205,7 +271,7 @@ const formattedDate = entry?.data.publishedAt
     content: '';
   }
 
-  .writing__sheet::after {
+  .writing__sheet-shadow::after {
     top: 2.5rem;
   }
 
@@ -257,7 +323,7 @@ const formattedDate = entry?.data.publishedAt
     line-height: 1.15;
   }
 
-  .writing__document-body :global(h2) {
+  .writing__document-body h3 {
     margin: 1.5em 0 0.35em;
     font-size: 1em;
   }
@@ -314,7 +380,11 @@ const formattedDate = entry?.data.publishedAt
     translate: clamp(1rem, 13vw, 2.75rem);
   }
 
-  .writing__toggle:checked ~ .writing__sheet::after,
+  .writing__toggle:checked ~ .writing__sheet-shadow {
+    translate: clamp(1rem, 13vw, 2.75rem);
+  }
+
+  .writing__toggle:checked ~ .writing__sheet-shadow::after,
   .writing__toggle:checked ~ .writing__under-sheet::after {
     opacity: 0.8;
     transform: translate(-0.2rem, -0.35rem);
@@ -333,11 +403,12 @@ const formattedDate = entry?.data.publishedAt
       transform: translateX(2.2rem) rotate(0.7deg);
     }
 
-    .writing__stack:hover .writing__sheet {
+    .writing__stack:hover .writing__sheet,
+    .writing__stack:hover .writing__sheet-shadow {
       translate: clamp(1rem, 13vw, 2.75rem);
     }
 
-    .writing__stack:hover .writing__sheet::after,
+    .writing__stack:hover .writing__sheet-shadow::after,
     .writing__stack:hover .writing__under-sheet::after {
       opacity: 0.8;
       transform: translate(-0.2rem, -0.35rem);
@@ -361,7 +432,8 @@ const formattedDate = entry?.data.publishedAt
       transform: translateX(1.9rem) rotate(0.7deg);
     }
 
-    .writing__sheet {
+    .writing__sheet,
+    .writing__sheet-shadow {
       translate: 2rem;
     }
 
@@ -379,7 +451,11 @@ const formattedDate = entry?.data.publishedAt
       translate: 4.75rem;
     }
 
-    .writing__toggle:checked ~ .writing__sheet::after,
+    .writing__toggle:checked ~ .writing__sheet-shadow {
+      translate: 4.75rem;
+    }
+
+    .writing__toggle:checked ~ .writing__sheet-shadow::after,
     .writing__toggle:checked ~ .writing__under-sheet::after {
       opacity: 0.6;
       transform: translate(0.3rem, 0.65rem);
@@ -411,14 +487,22 @@ const formattedDate = entry?.data.publishedAt
       translate: 3.25rem;
     }
 
+    .writing__stack:hover .writing__sheet-shadow:not(:where(.writing__toggle:checked ~ *)) {
+      translate: 3.25rem;
+    }
+
     .writing__stack:hover .writing__sheet:hover {
       --writing-sheet-lift: -0.75rem;
       --writing-sheet-rotation: 1deg;
       translate: 4.75rem;
     }
 
-    .writing__stack:hover .writing__sheet:hover::after,
-    .writing__stack:hover .writing__toggle:checked ~ .writing__sheet::after,
+    .writing__stack:hover .writing__sheet:hover ~ .writing__sheet-shadow {
+      translate: 4.75rem;
+    }
+
+    .writing__stack:hover .writing__sheet:hover ~ .writing__sheet-shadow::after,
+    .writing__stack:hover .writing__toggle:checked ~ .writing__sheet-shadow::after,
     .writing__stack:hover .writing__toggle:checked ~ .writing__under-sheet::after,
     .writing__stack:has(.writing__sheet:hover) .writing__under-sheet::after {
       opacity: 0.6;
@@ -431,16 +515,22 @@ const formattedDate = entry?.data.publishedAt
     }
   }
 
+  .writing__stack.writing__stack--enhanced
+    .writing__toggle:checked
+    ~ :is(.writing__sheet-shadow, .writing__under-sheet)::after {
+    opacity: 0.25;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
-    .writing__sheet::after,
+    .writing__sheet-shadow::after,
     .writing__under-sheet::after {
       transition:
-        opacity 775ms cubic-bezier(0.3, 0.5, 0.28, 1),
-        transform 775ms cubic-bezier(0.3, 0.5, 0.28, 1);
+        opacity var(--writing-folder-motion),
+        transform var(--writing-folder-motion);
     }
 
     .writing__under-sheet {
-      transition: transform 775ms cubic-bezier(0.3, 0.5, 0.28, 1);
+      transition: transform var(--writing-folder-motion);
     }
 
     .writing__sheet {
@@ -449,8 +539,21 @@ const formattedDate = entry?.data.publishedAt
         transform 775ms cubic-bezier(0.42, 0, 0.58, 1);
     }
 
+    .writing__sheet-shadow {
+      transition: translate var(--writing-folder-motion);
+    }
+
+    .writing__stack.writing__stack--enhanced .writing__toggle:checked ~ .writing__sheet {
+      --writing-sheet-lift: 100dvh;
+      --writing-sheet-rotation: 3deg;
+      translate: clamp(3rem, 17vw, 6rem);
+      transition:
+        translate 300ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 650ms cubic-bezier(0.55, 0, 1, 1);
+    }
+
     .writing__folder--front {
-      transition: transform 775ms cubic-bezier(0.3, 0.5, 0.28, 1);
+      transition: transform var(--writing-folder-motion);
     }
   }
 

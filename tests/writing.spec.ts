@@ -68,7 +68,9 @@ test('hovering the exposed sheet opens the folder further', async ({ browser }) 
   const position = () => sheet.evaluate((element) => element.getBoundingClientRect().x);
   const firstPosition = await position();
   const shadowOpacity = () =>
-    sheet.evaluate((element) => getComputedStyle(element, '::after').opacity);
+    page
+      .locator('.writing__sheet-shadow')
+      .evaluate((element) => getComputedStyle(element, '::after').opacity);
   await expect.poll(shadowOpacity).toBe('0.8');
   const firstTop = await sheet.evaluate((element) => element.getBoundingClientRect().top);
   const firstAngle = await cover.evaluate(
@@ -115,6 +117,27 @@ test('click opens the folder before navigating to the article', async ({ page })
   const toggle = page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' });
   await toggle.click();
   await expect(toggle).toBeChecked();
+  await expect(page).toHaveURL(/\/writing\/the-culture-of-technology-events\/?$/);
+});
+
+test('the sheet leaves from its current position in a downward curve', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/writing/');
+  const toggle = page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' });
+  await toggle.hover();
+  const sheet = page.locator('.writing__sheet');
+  await sheet.evaluate(async (element) => {
+    await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
+  });
+  const start = (await sheet.boundingBox())!;
+  const shadow = page.locator('.writing__sheet-shadow');
+  const shadowTop = (await shadow.boundingBox())!.y;
+  await toggle.click();
+  await expect.poll(async () => (await sheet.boundingBox())!.x).toBeGreaterThan(start.x + 2);
+  await expect.poll(async () => (await sheet.boundingBox())!.y).toBeGreaterThan(start.y + 10);
+  expect((await shadow.boundingBox())!.y).toBe(shadowTop);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(800);
   await expect(page).toHaveURL(/\/writing\/the-culture-of-technology-events\/?$/);
 });
 
