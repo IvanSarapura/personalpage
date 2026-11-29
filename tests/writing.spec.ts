@@ -1,5 +1,18 @@
 import { expect, test } from '@playwright/test';
 
+test('paper colors follow the selected theme and system preference', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/writing/');
+  const sheet = page.locator('.writing__sheet');
+  await expect(sheet).toHaveCSS('background-color', 'rgb(68, 68, 68)');
+  await page.locator('html').evaluate((root) => root.setAttribute('data-theme', 'light'));
+  await expect(sheet).toHaveCSS('background-color', 'rgb(238, 237, 232)');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.locator('html').evaluate((root) => root.setAttribute('data-theme', 'dark'));
+  await expect(sheet).toHaveCSS('background-color', 'rgb(68, 68, 68)');
+  await expect(page.locator('.writing__document')).toHaveCSS('color', 'rgb(226, 226, 226)');
+});
+
 test('hover reveals the sheet and leaving restores the folder', async ({ page }) => {
   await page.goto('/writing/');
   const sheet = page.locator('.writing__sheet');
@@ -40,6 +53,9 @@ test('hovering the exposed sheet opens the folder further', async ({ browser }) 
   await stack.hover();
   const position = () => sheet.evaluate((element) => element.getBoundingClientRect().x);
   const firstPosition = await position();
+  const shadowOpacity = () =>
+    sheet.evaluate((element) => getComputedStyle(element, '::after').opacity);
+  await expect.poll(shadowOpacity).toBe('0.8');
   const firstTop = await sheet.evaluate((element) => element.getBoundingClientRect().top);
   const firstAngle = await cover.evaluate(
     (element) => new DOMMatrix(getComputedStyle(element).transform).m13,
@@ -48,6 +64,7 @@ test('hovering the exposed sheet opens the folder further', async ({ browser }) 
   if (!box) throw new Error('Folder is not visible');
   await page.mouse.move(box.x + box.width + 10, box.y + box.height / 2);
   await expect.poll(position).toBeGreaterThan(firstPosition + 10);
+  await expect.poll(shadowOpacity).toBe('0.6');
   await expect
     .poll(() => sheet.evaluate((element) => element.getBoundingClientRect().top))
     .toBeLessThan(firstTop - 10);

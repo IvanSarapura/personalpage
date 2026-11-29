@@ -61,27 +61,51 @@ import Layout from '../layouts/Layout.astro';
 
 <style>
   .writing {
+    --writing-paper: #eeede8;
+    --writing-paper-back: #e3e2dc;
+    --writing-paper-middle: #e9e8e2;
+    --writing-paper-ink: #464640;
+    --writing-paper-rule: rgb(70 70 64 / 0.25);
+    --writing-paper-shadow: rgb(0 0 0 / 0.28);
+    --writing-folder-ambient-shadow: rgb(0 0 0 / 0.2);
+    --writing-folder-contact-shadow: rgb(0 0 0 / 0.14);
+    --writing-cover-shadow: rgb(0 0 0 / 0.12);
     display: grid;
     min-height: 100dvh;
     padding: 1.5rem;
     place-items: center;
   }
 
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .writing {
+      --writing-paper: #444;
+      --writing-paper-back: #353535;
+      --writing-paper-middle: #3c3c3c;
+      --writing-paper-ink: #e2e2e2;
+      --writing-paper-rule: rgb(226 226 226 / 0.25);
+      --writing-paper-shadow: rgb(0 0 0 / 0.41);
+      --writing-folder-ambient-shadow: rgb(0 0 0 / 0.42);
+      --writing-folder-contact-shadow: rgb(0 0 0 / 0.32);
+      --writing-cover-shadow: rgb(0 0 0 / 0.24);
+    }
+  }
+
+  :global(:root[data-theme='dark']) .writing {
+    --writing-paper: #444;
+    --writing-paper-back: #353535;
+    --writing-paper-middle: #3c3c3c;
+    --writing-paper-ink: #e2e2e2;
+    --writing-paper-rule: rgb(226 226 226 / 0.25);
+    --writing-paper-shadow: rgb(0 0 0 / 0.41);
+    --writing-folder-ambient-shadow: rgb(0 0 0 / 0.42);
+    --writing-folder-contact-shadow: rgb(0 0 0 / 0.32);
+    --writing-cover-shadow: rgb(0 0 0 / 0.24);
+  }
+
   .writing__stack {
     position: relative;
     width: min(70vw, 22rem, 55dvh);
     aspect-ratio: 3 / 4;
-  }
-
-  .writing__stack::before {
-    position: absolute;
-    inset: 0;
-    border-radius: 1.25rem;
-    box-shadow:
-      0 1.5rem 3rem rgb(0 0 0 / 0.2),
-      0 0.4rem 0.9rem rgb(0 0 0 / 0.14),
-      0 0 0.75rem rgb(0 0 0 / 0.06);
-    content: '';
   }
 
   .writing__folder {
@@ -94,7 +118,11 @@ import Layout from '../layouts/Layout.astro';
   .writing__folder--back {
     transform: translateX(1.65rem) scale(0.98);
     background-color: #b8b8b4;
-    box-shadow: inset -0.2rem 0 0.4rem rgb(0 0 0 / 0.08);
+    box-shadow:
+      inset -0.2rem 0 0.4rem rgb(0 0 0 / 0.08),
+      0 1.5rem 3rem var(--writing-folder-ambient-shadow),
+      0 0.4rem 0.9rem var(--writing-folder-contact-shadow),
+      0 0 0.75rem rgb(0 0 0 / 0.06);
   }
 
   .writing__toggle {
@@ -115,12 +143,29 @@ import Layout from '../layouts/Layout.astro';
     inset: 0.75rem 0.35rem 0.75rem auto;
     aspect-ratio: 210 / 297;
     overflow: hidden;
-    background: #eeede8;
+    background: var(--writing-paper);
     box-shadow: 0.1rem 0.1rem 0.3rem rgb(0 0 0 / 0.12);
   }
 
   .writing__sheet {
     translate: 1.5rem;
+  }
+
+  .writing__sheet::after,
+  .writing__under-sheet::after {
+    position: absolute;
+    z-index: 1;
+    inset: 2.1rem 12% -1rem -30%;
+    border-radius: 1.25rem;
+    background: var(--writing-paper-shadow);
+    filter: blur(0.65rem);
+    opacity: 0.6;
+    pointer-events: none;
+    content: '';
+  }
+
+  .writing__sheet::after {
+    top: 2.5rem;
   }
 
   .writing__under-sheet {
@@ -129,17 +174,18 @@ import Layout from '../layouts/Layout.astro';
   }
 
   .writing__under-sheet--back {
-    background: #e3e2dc;
+    background: var(--writing-paper-back);
     transform: translateX(1.5rem) rotate(-1deg);
   }
 
   .writing__under-sheet--middle {
-    background: #e9e8e2;
+    background: var(--writing-paper-middle);
     transform: translateX(1.5rem) rotate(0.7deg);
   }
 
   :where(.writing__sheet) {
-    transform: translateY(var(--writing-sheet-lift, 0px));
+    transform: translateY(var(--writing-sheet-lift, 0px))
+      rotate(var(--writing-sheet-rotation, 0deg));
   }
 
   .writing__document {
@@ -148,7 +194,7 @@ import Layout from '../layouts/Layout.astro';
     height: 100%;
     flex-direction: column;
     padding: 11% 10%;
-    color: #464640;
+    color: var(--writing-paper-ink);
     font-family: Georgia, serif;
     font-size: clamp(0.38rem, 1.3vw, 0.55rem);
     line-height: 1.5;
@@ -186,7 +232,7 @@ import Layout from '../layouts/Layout.astro';
   .writing__document-footer {
     margin-top: auto;
     padding-top: 0.7em;
-    border-top: 1px solid rgb(70 70 64 / 0.25);
+    border-top: 1px solid var(--writing-paper-rule);
   }
 
   .writing__folder--front {
@@ -198,7 +244,9 @@ import Layout from '../layouts/Layout.astro';
     color: #272725;
     font-family: 'Schibsted Grotesk', system-ui, sans-serif;
     box-shadow:
-      0.25rem 0.2rem 0.75rem rgb(0 0 0 / 0.12),
+      inset 0 1px 1px rgb(255 255 255 / 0.2),
+      inset 0 -2px 3px rgb(0 0 0 / 0.07),
+      0.25rem 0.2rem 0.75rem var(--writing-cover-shadow),
       0 0.08rem 0.2rem rgb(0 0 0 / 0.08);
     transform-origin: left center;
     transform: perspective(3000px) rotateY(0deg);
@@ -206,6 +254,12 @@ import Layout from '../layouts/Layout.astro';
 
   .writing__toggle:checked ~ .writing__sheet {
     translate: clamp(1rem, 13vw, 2.75rem);
+  }
+
+  .writing__toggle:checked ~ .writing__sheet::after,
+  .writing__toggle:checked ~ .writing__under-sheet::after {
+    opacity: 0.8;
+    transform: translate(-0.2rem, -0.35rem);
   }
 
   .writing__toggle:checked ~ .writing__under-sheet--back {
@@ -217,7 +271,7 @@ import Layout from '../layouts/Layout.astro';
   }
 
   .writing__toggle:checked ~ .writing__folder--front {
-    transform: perspective(3000px) rotateY(-14deg);
+    transform: perspective(3000px) rotateY(-17deg);
   }
 
   .writing__toggle:focus-visible ~ .writing__folder--front {
@@ -238,8 +292,14 @@ import Layout from '../layouts/Layout.astro';
       translate: clamp(1rem, 13vw, 2.75rem);
     }
 
+    .writing__stack:hover .writing__sheet::after,
+    .writing__stack:hover .writing__under-sheet::after {
+      opacity: 0.8;
+      transform: translate(-0.2rem, -0.35rem);
+    }
+
     .writing__stack:hover .writing__folder--front {
-      transform: perspective(3000px) rotateY(-14deg);
+      transform: perspective(3000px) rotateY(-17deg);
     }
   }
 
@@ -266,11 +326,18 @@ import Layout from '../layouts/Layout.astro';
 
     .writing__toggle:checked ~ .writing__sheet {
       --writing-sheet-lift: -0.75rem;
-      translate: 4.25rem;
+      --writing-sheet-rotation: 1deg;
+      translate: 4.9rem;
+    }
+
+    .writing__toggle:checked ~ .writing__sheet::after,
+    .writing__toggle:checked ~ .writing__under-sheet::after {
+      opacity: 0.6;
+      transform: translate(0.3rem, 0.65rem);
     }
 
     .writing__toggle:checked ~ .writing__folder--front {
-      transform: perspective(3000px) rotateY(-25deg);
+      transform: perspective(3000px) rotateY(-29deg);
     }
   }
 
@@ -300,16 +367,32 @@ import Layout from '../layouts/Layout.astro';
     .writing__stack:hover .writing__sheet:hover,
     .writing__stack:hover .writing__toggle:checked ~ .writing__sheet {
       --writing-sheet-lift: -0.75rem;
-      translate: 4.25rem;
+      --writing-sheet-rotation: 1deg;
+      translate: 4.75rem;
+    }
+
+    .writing__stack:hover .writing__sheet:hover::after,
+    .writing__stack:hover .writing__toggle:checked ~ .writing__sheet::after,
+    .writing__stack:has(.writing__sheet:hover) .writing__under-sheet::after,
+    .writing__stack:hover .writing__toggle:checked ~ .writing__under-sheet::after {
+      opacity: 0.6;
+      transform: translate(0.3rem, 0.65rem);
     }
 
     .writing__sheet:hover ~ .writing__folder--front,
     .writing__stack:hover .writing__toggle:checked ~ .writing__folder--front {
-      transform: perspective(3000px) rotateY(-25deg);
+      transform: perspective(3000px) rotateY(-29deg);
     }
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    .writing__sheet::after,
+    .writing__under-sheet::after {
+      transition:
+        opacity 775ms cubic-bezier(0.3, 0.5, 0.28, 1),
+        transform 775ms cubic-bezier(0.3, 0.5, 0.28, 1);
+    }
+
     .writing__under-sheet {
       transition: transform 775ms cubic-bezier(0.3, 0.5, 0.28, 1);
     }
