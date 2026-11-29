@@ -1,0 +1,342 @@
+import { navigate } from 'astro:transitions/client';
+
+const mounted = new WeakSet<Element>();
+let writingScroll: number | undefined;
+let originArticle: string | undefined;
+let closePending = false;
+let restoreWriting = false;
+let opener: HTMLElement | null = null;
+const isIndex = (path: string) => path.replace(/\/$/, '') === '/writing';
+const isArticle = (path: string) => /^\/writing\/.+/.test(path.replace(/\/$/, ''));
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function smoothArticleWheel(dialog: HTMLDialogElement) {
+  const article = dialog.querySelector<HTMLElement>('.reading__article');
+  if (!article) return;
+
+  const controller = new AbortController();
+  let frame = 0;
+  let target = 0;
+  let previousTime = 0;
+  let direction = 0;
+
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    previousTime = 0;
+  };
+
+  const animate = (time: number) => {
+    if (!dialog.isConnected || reducedMotion()) {
+      stop();
+      return;
+    }
+    const elapsed = previousTime ? Math.min(time - previousTime, 64) : 16;
+    previousTime = time;
+    const remaining = target - dialog.scrollTop;
+    if (Math.abs(remaining) < 2) {
+      dialog.scrollTo({ top: target, behavior: 'instant' });
+      stop();
+      return;
+    }
+    dialog.scrollTo({
+      top: dialog.scrollTop + remaining * (1 - Math.exp(-elapsed / 100)),
+      behavior: 'instant',
+    });
+    frame = requestAnimationFrame(animate);
+  };
+
+  article.addEventListener(
+    'wheel',
+    (event) => {
+      // Small pixel deltas usually come from a trackpad; retain its native momentum.
+      if (
+        reducedMotion() ||
+        !event.cancelable ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.altKey ||
+        event.deltaX !== 0 ||
+        !event.deltaY ||
+        (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL && Math.abs(event.deltaY) < 40)
+      ) {
+        stop();
+        return;
+      }
+      for (
+        let element = event.target instanceof Element ? event.target : null;
+        element && element !== article;
+        element = element.parentElement
+      ) {
+        if (
+          element instanceof HTMLElement &&
+          element.scrollHeight > element.clientHeight &&
+          /(auto|scroll)/.test(getComputedStyle(element).overflowY)
+        ) {
+          stop();
+          return;
+        }
+      }
+      const delta =
+        event.deltaY *
+        (event.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? 16
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? dialog.clientHeight
+            : 1);
+      const nextDirection = Math.sign(delta);
+      if (!frame || direction !== nextDirection) target = dialog.scrollTop;
+      direction = nextDirection;
+      target = Math.max(0, Math.min(dialog.scrollHeight - dialog.clientHeight, target + delta));
+      event.preventDefault();
+      if (!frame) frame = requestAnimationFrame(animate);
+    },
+    { passive: false, signal: controller.signal },
+  );
+
+  dialog.addEventListener('keydown', stop, { signal: controller.signal });
+  dialog.addEventListener('pointerdown', stop, { signal: controller.signal });
+  dialog.addEventListener('touchstart', stop, { passive: true, signal: controller.signal });
+  document.addEventListener(
+    'astro:before-swap',
+    () => {
+      stop();
+      controller.abort();
+    },
+    { once: true, signal: controller.signal },
+  );
+}
+
+function mountWriting() {
+  const toggle = document.querySelector<HTMLInputElement>('.writing__toggle');
+  const link = document.querySelector<HTMLAnchorElement>('.writing__link');
+  const stack = document.querySelector<HTMLElement>('.writing__stack');
+  if (!toggle || !link || !stack) return;
+  stack.classList.add('writing__stack--enhanced');
+  if (isIndex(location.pathname)) toggle.checked = false;
+  if (mounted.has(toggle)) return;
+  mounted.add(toggle);
+  let pending = false;
+  toggle.addEventListener('change', async () => {
+    if (!toggle.checked || pending || !isIndex(location.pathname)) return;
+    pending = true;
+    opener = toggle;
+    if (!reducedMotion()) {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      const animations = stack.getAnimations({ subtree: true });
+      await Promise.race([
+        Promise.allSettled(animations.map((animation) => animation.finished)),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
+      ]);
+    }
+    pending = false;
+    if (toggle.isConnected && toggle.checked && isIndex(location.pathname)) link.click();
+  });
+}
+
+function returnReadingToTop(dialog: HTMLDialogElement): Promise<boolean> {
+  if (reducedMotion() || dialog.scrollTop <= 1 || document.hidden) return Promise.resolve(true);
+
+  return new Promise((resolve) => {
+    const start = dialog.scrollTop;
+    let startedAt: number | undefined;
+    let frame = 0;
+    const finish = (completed: boolean) => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('astro:before-preparation', cancel);
+      resolve(completed);
+    };
+    const cancel = () => finish(false);
+    const step = (time: number) => {
+      if (!dialog.isConnected) return finish(false);
+      if (reducedMotion() || document.hidden) {
+        dialog.scrollTo({ top: 0, behavior: 'instant' });
+        return finish(true);
+      }
+      startedAt ??= time;
+      const progress = Math.min((time - startedAt) / 300, 1);
+      dialog.scrollTo({ top: start * (1 - progress) ** 3, behavior: 'instant' });
+      if (progress < 1) frame = requestAnimationFrame(step);
+      else finish(true);
+    };
+    document.addEventListener('astro:before-preparation', cancel, { once: true });
+    frame = requestAnimationFrame(step);
+  });
+}
+
+async function closeArticle() {
+  if (closePending) return;
+  closePending = true;
+  const dialog = document.querySelector<HTMLDialogElement>('.reading-overlay--enhanced');
+  if (dialog && !(await returnReadingToTop(dialog))) {
+    closePending = false;
+    return;
+  }
+  // Only traverse when the article is known to be the entry immediately after Writing.
+  // Fragment or article-to-article entries may sit between them; replace in that case.
+  if (originArticle === location.pathname && !location.hash) {
+    history.back();
+  } else {
+    void navigate('/writing/', { history: 'replace' }).finally(() => {
+      closePending = false;
+    });
+  }
+}
+
+function mountArticle() {
+  const dialog = document.querySelector<HTMLDialogElement>('.reading-overlay');
+  if (!dialog || mounted.has(dialog)) return;
+  const background = document.querySelector<HTMLElement>('.reading-background');
+  if (typeof dialog.showModal !== 'function') {
+    if (background) background.hidden = true;
+    return;
+  }
+  mounted.add(dialog);
+  const header = document.querySelector<HTMLElement>('.site-header');
+  const skipLink = header?.querySelector<HTMLAnchorElement>('.skip-link');
+  if (header) dialog.prepend(header);
+  skipLink?.setAttribute('href', '#reading-title');
+  dialog.removeAttribute('open');
+  try {
+    dialog.showModal();
+  } catch {
+    dialog.setAttribute('open', '');
+    if (header) document.body.prepend(header);
+    skipLink?.setAttribute('href', '#main-content');
+    if (background) background.hidden = true;
+    return;
+  }
+  dialog.classList.add('reading-overlay--enhanced');
+  if (header) {
+    const controller = new AbortController();
+    let previousScroll = dialog.scrollTop;
+    let directionStart = previousScroll;
+    let direction = 0;
+    dialog.addEventListener(
+      'scroll',
+      () => {
+        const current = Math.max(0, dialog.scrollTop);
+        const nextDirection = Math.sign(current - previousScroll);
+        if (nextDirection && nextDirection !== direction) {
+          direction = nextDirection;
+          directionStart = previousScroll;
+        }
+        if (current <= 20) header.classList.remove('reading-header--hidden');
+        else if (Math.abs(current - directionStart) >= 12) {
+          header.classList.toggle('reading-header--hidden', direction > 0);
+          directionStart = current;
+        }
+        previousScroll = current;
+      },
+      { passive: true, signal: controller.signal },
+    );
+    header.addEventListener('focusin', () => header.classList.remove('reading-header--hidden'), {
+      signal: controller.signal,
+    });
+    document.addEventListener('astro:before-swap', () => controller.abort(), {
+      once: true,
+      signal: controller.signal,
+    });
+  }
+  smoothArticleWheel(dialog);
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    void closeArticle();
+  });
+  dialog.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const link = target.closest<HTMLAnchorElement>('.reading__back');
+    if (
+      !link ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    event.preventDefault();
+    void closeArticle();
+  });
+  if (!location.hash)
+    dialog.querySelector<HTMLElement>('#reading-title')?.focus({ preventScroll: true });
+  else
+    requestAnimationFrame(() =>
+      document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(),
+    );
+}
+
+// Astro documents loader wrapping for asynchronous preparation and after-swap for scroll restoration.
+// https://docs.astro.build/en/guides/view-transitions/#astrobefore-preparation
+// https://docs.astro.build/en/guides/view-transitions/#astroafter-swap
+document.addEventListener('astro:before-preparation', (event) => {
+  const from = event.from.pathname;
+  const to = event.to.pathname;
+  if (isIndex(from) && isArticle(to)) {
+    writingScroll = window.scrollY;
+    originArticle = to;
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : opener;
+  }
+  if (isArticle(from) && isArticle(to) && from !== to) originArticle = undefined;
+  if (isArticle(from) && isIndex(to)) {
+    restoreWriting = true;
+    const dialog = document.querySelector<HTMLDialogElement>('.reading-overlay--enhanced');
+    if (dialog && !reducedMotion()) {
+      const originalLoader = event.loader;
+      event.loader = async () => {
+        dialog.classList.add('reading-overlay--closing');
+        const reset = () => {
+          dialog.classList.remove('reading-overlay--closing');
+          closePending = false;
+          restoreWriting = false;
+        };
+        event.signal.addEventListener('abort', reset, { once: true });
+        try {
+          const animations = dialog
+            .querySelector<HTMLElement>('.reading')
+            ?.getAnimations()
+            .map((animation) => animation.finished);
+          await Promise.all([originalLoader(), Promise.allSettled(animations ?? [])]);
+        } catch (error) {
+          reset();
+          throw error;
+        }
+      };
+    }
+  } else if (!isArticle(to) && !isIndex(to)) {
+    originArticle = undefined;
+    writingScroll = undefined;
+    opener = null;
+  }
+});
+
+document.addEventListener('astro:before-swap', () => {
+  document.querySelector('.site-header')?.classList.remove('reading-header--hidden');
+  document
+    .querySelector<HTMLAnchorElement>('.site-header .skip-link')
+    ?.setAttribute('href', '#main-content');
+});
+
+document.addEventListener('astro:after-swap', () => {
+  mountArticle();
+  if ((isIndex(location.pathname) || isArticle(location.pathname)) && writingScroll !== undefined) {
+    window.scrollTo({ top: writingScroll, behavior: 'instant' });
+  }
+});
+
+document.addEventListener('astro:page-load', () => {
+  closePending = false;
+  mountWriting();
+  mountArticle();
+  if (restoreWriting && isIndex(location.pathname)) {
+    restoreWriting = false;
+    const target = opener?.isConnected
+      ? opener
+      : document.querySelector<HTMLElement>('.writing__toggle');
+    target?.focus({ preventScroll: true });
+  }
+});

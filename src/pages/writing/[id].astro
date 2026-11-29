@@ -1,0 +1,295 @@
+---
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import WritingBackground from '../../components/WritingBackground.astro';
+import '../../styles/writing-overlay.css';
+
+// https://docs.astro.build/en/guides/content-collections/#building-for-static-output
+export async function getStaticPaths() {
+  const entries = await getCollection('writing', ({ data }) => data.status !== 'draft');
+  return entries.map((entry) => ({ params: { id: entry.id }, props: { entry } }));
+}
+
+interface Props {
+  entry: CollectionEntry<'writing'>;
+}
+
+const { entry } = Astro.props;
+// https://docs.astro.build/en/reference/modules/astro-content/#render
+const { Content, headings } = await render(entry);
+const sections = headings.filter(({ depth }) => depth === 2);
+const isExample = entry.data.status === 'example';
+const date = entry.data.publishedAt;
+const formattedDate = date
+  ? new Intl.DateTimeFormat(entry.data.lang, {
+      dateStyle: 'long',
+      timeZone: 'UTC',
+    }).format(date)
+  : null;
+---
+
+<Layout
+  title={`${entry.data.title} | Writing | Iván Sarapura`}
+  description={entry.data.description}
+  noindex={isExample}
+>
+  <noscript>
+    <style is:inline>
+      .reading-background {
+        display: none;
+      }
+    </style>
+  </noscript>
+  <main id="main-content" tabindex="-1">
+    <div class="reading-background" inert aria-hidden="true">
+      <WritingBackground />
+    </div>
+    <dialog open class="reading-overlay" aria-labelledby="reading-title">
+      <div class="reading">
+        <div class="reading__layout">
+          <aside class="reading__aside" lang={entry.data.lang}>
+            {sections.length > 1 && (
+              <nav class="reading__toc" aria-label="Table of contents">
+                <p>CONTENTS</p>
+                <ul>
+                  {sections.map((section) => (
+                    <li>
+                      <a href={`#${section.slug}`}>
+                        <span aria-hidden="true">•</span>
+                        {section.text}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
+          </aside>
+          <article class="reading__article" lang={entry.data.lang}>
+            <header class="reading__header">
+              <div class="reading__meta">
+                <span>SEPTEMBER 16, 2026</span>
+                <span>N°{entry.data.number}</span>
+              </div>
+              {date && formattedDate && (
+                <time datetime={date.toISOString()}>{formattedDate}</time>
+              )}
+              <h1 id="reading-title" tabindex="-1">
+                {entry.data.title}
+              </h1>
+            </header>
+            <div class="reading__body">
+              <Content />
+            </div>
+            <footer class="reading__footer">
+              <span>WRITING N°{entry.data.number}</span>
+            </footer>
+          </article>
+          <a
+            class="reading__back"
+            href="/writing/"
+            aria-label="Volver a Writing"
+            title="Volver a Writing"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6 6 18"></path>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </dialog>
+  </main>
+</Layout>
+
+<script>
+  import '../../scripts/writing-overlay';
+</script>
+
+<style>
+  .reading {
+    width: min(100% - 2rem, 210mm + 33rem);
+    min-height: 100dvh;
+    margin-inline: auto;
+    padding-block: 5.5rem 3rem;
+  }
+
+  .reading__layout {
+    display: grid;
+    gap: 1rem;
+  }
+  .reading__aside,
+  .reading__article {
+    color: var(--text);
+  }
+  .reading__aside {
+    display: grid;
+    gap: 1rem;
+    align-content: start;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    background: var(--reading-paper);
+    box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.1);
+  }
+  .reading__back {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    order: -1;
+    justify-self: end;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .reading__back svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .reading__back:hover {
+    background: var(--surface-active);
+  }
+  .reading__toc {
+    min-width: 0;
+  }
+  .reading__toc p {
+    margin: 0 0 1rem;
+    color: var(--color-muted);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+  }
+  .reading__toc ul {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+  .reading__toc a {
+    display: flex;
+    gap: 0.5rem;
+    color: var(--color-muted);
+    font-size: 0.8rem;
+    line-height: 1.4;
+    text-decoration: none;
+  }
+  .reading__toc a:hover {
+    color: var(--text);
+  }
+  .reading__article {
+    min-width: 0;
+    width: 100%;
+    max-width: 210mm;
+    justify-self: center;
+    margin-block-start: 3rem;
+    aspect-ratio: 210 / 297;
+    padding: clamp(1.5rem, 5vw, 4rem);
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    background: var(--reading-paper) url('/paper-grain.svg') repeat;
+    box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.12);
+  }
+  .reading__meta {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--reading-divider);
+    color: var(--color-muted);
+    font-size: 1rem;
+    letter-spacing: 0.04em;
+  }
+  .reading__header {
+    border-bottom: 1px solid var(--reading-divider);
+  }
+  .reading__header h1 {
+    max-width: 14ch;
+    margin: 1rem 0 1.5rem;
+    font-size: 3rem;
+    line-height: 1.03;
+    letter-spacing: -0.055em;
+    font-weight: 500;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+  .reading__body {
+    margin-top: clamp(3rem, 7vw, 5rem);
+    font-size: 1.125rem;
+    line-height: 1.8;
+  }
+  .reading__body :global(h2) {
+    scroll-margin-top: 7rem;
+    margin: 3rem 0 1rem;
+    font-size: 1.75rem;
+    font-weight: 500;
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+  }
+  .reading__body :global(p) {
+    margin: 0 0 1.4rem;
+  }
+  .reading__body :global(a) {
+    color: inherit;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+    overflow-wrap: anywhere;
+  }
+  .reading__body :global(ul),
+  .reading__body :global(ol) {
+    padding-inline-start: 1.5rem;
+  }
+  .reading__body :global(img) {
+    max-width: 100%;
+    height: auto;
+  }
+  .reading__footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+    color: var(--color-muted);
+    font-size: 0.75rem;
+  }
+  .reading a:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 4px;
+  }
+
+  @media (min-width: 900px) {
+    .reading__layout {
+      grid-template-columns: minmax(12rem, 1fr) minmax(0, 210mm) minmax(12rem, 1fr);
+      justify-content: center;
+      gap: 1.5rem;
+    }
+    .reading__aside {
+      position: sticky;
+      width: min(100%, 15rem);
+      justify-self: end;
+      margin-block-start: 3rem;
+      top: 7rem;
+      align-self: start;
+      max-height: calc(100dvh - 8rem);
+      overflow-y: auto;
+    }
+    .reading__back {
+      position: sticky;
+      order: 0;
+      top: 7rem;
+      align-self: start;
+      justify-self: start;
+      margin-block-start: 3rem;
+    }
+  }
+</style>

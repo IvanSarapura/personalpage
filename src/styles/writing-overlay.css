@@ -1,0 +1,112 @@
+.reading-overlay {
+  --reading-duration: 850ms;
+  --reading-exit-duration: 400ms;
+  --reading-easing: cubic-bezier(0.22, 1, 0.36, 1);
+  --reading-distance: 100dvh;
+  --reading-exit-distance: 100dvh;
+  --reading-blur: 5px;
+  --reading-dim: rgb(0 0 0 / 0.1);
+  display: block;
+  position: static;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  color: var(--text);
+  background: var(--background);
+}
+
+.reading-overlay--enhanced {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  scroll-padding-top: 6rem;
+  background: transparent;
+}
+
+.reading-overlay--enhanced .reading {
+  animation: reading-enter var(--reading-duration) var(--reading-easing) both;
+}
+
+.reading-overlay--enhanced .site-header {
+  transition: transform 220ms ease;
+}
+
+.reading-overlay--enhanced .site-header.reading-header--hidden:not(:focus-within) {
+  transform: translateY(-100%);
+}
+
+.reading-overlay--enhanced::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--reading-dim);
+  backdrop-filter: blur(var(--reading-blur));
+  animation: backdrop-enter var(--reading-duration) ease both;
+}
+
+.reading-overlay--closing .reading {
+  animation: reading-exit var(--reading-exit-duration) cubic-bezier(0.64, 0, 0.78, 1) both;
+}
+.reading-overlay--closing::backdrop {
+  animation: backdrop-exit var(--reading-exit-duration) ease both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reading-overlay--enhanced {
+    scroll-behavior: smooth;
+  }
+}
+
+@keyframes reading-enter {
+  from {
+    transform: translateY(var(--reading-distance));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes reading-exit {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(var(--reading-exit-distance));
+  }
+}
+@keyframes backdrop-enter {
+  from {
+    background: transparent;
+    backdrop-filter: blur(0);
+  }
+  to {
+    background: var(--reading-dim);
+    backdrop-filter: blur(var(--reading-blur));
+  }
+}
+@keyframes backdrop-exit {
+  from {
+    background: var(--reading-dim);
+    backdrop-filter: blur(var(--reading-blur));
+  }
+  to {
+    background: transparent;
+    backdrop-filter: blur(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-overlay--enhanced .site-header {
+    transition: none;
+  }
+  .reading-overlay--enhanced .reading,
+  .reading-overlay--enhanced::backdrop {
+    animation: none;
+  }
+}

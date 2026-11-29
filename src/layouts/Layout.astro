@@ -7,9 +7,10 @@ interface Props {
   title: string;
   description: string;
   lang?: string;
+  noindex?: boolean;
 }
 
-const { title, description, lang = 'es' } = Astro.props;
+const { title, description, lang = 'es', noindex = false } = Astro.props;
 ---
 
 <!doctype html>
@@ -28,6 +29,7 @@ const { title, description, lang = 'es' } = Astro.props;
       } catch {}
     </script>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <title>{title}</title>
     <ClientRouter />
   </head>

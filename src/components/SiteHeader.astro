@@ -10,6 +10,7 @@ const links = [
   { href: '/contact/', label: 'Contact' },
 ];
 const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
+const activePath = pathname.startsWith('/writing/') ? '/writing' : pathname;
 ---
 
 <header class="site-header" transition:persist="site-header" transition:animate="none">
@@ -32,7 +33,7 @@ const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
           <a
             href={href}
             aria-label={label}
-            aria-current={pathname === href.replace(/\/$/, '') ? 'page' : undefined}
+            aria-current={activePath === href.replace(/\/$/, '') ? 'page' : undefined}
           >
             <span class="navigation-label" aria-hidden="true">
               {Array.from(label).map((letter, index) => (
@@ -168,7 +169,7 @@ const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
     <ul>
       {links.map(({ href, label }) => (
         <li>
-          <a href={href} aria-current={pathname === href.replace(/\/$/, '') ? 'page' : undefined}>
+          <a href={href} aria-current={activePath === href.replace(/\/$/, '') ? 'page' : undefined}>
             {label}
           </a>
         </li>
@@ -229,6 +230,10 @@ const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
 </header>
 
 <script>
+  const activePathFor = (path: string) => {
+    const normalized = path.replace(/\/$/, '') || '/';
+    return normalized.startsWith('/writing/') ? '/writing' : normalized;
+  };
   const menuButton = document.querySelector<HTMLButtonElement>('.mobile-menu-button');
   const mobileMenu = document.querySelector<HTMLElement>('.mobile-navigation');
   if (menuButton && mobileMenu) {
@@ -354,7 +359,7 @@ const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
     });
     document.addEventListener('astro:before-swap', () => closeMenu(true));
     document.addEventListener('astro:after-swap', () => {
-      const pathname = location.pathname.replace(/\/$/, '') || '/';
+      const pathname = activePathFor(location.pathname);
       for (const link of mobileMenu.querySelectorAll('a')) {
         if (new URL(link.href).pathname.replace(/\/$/, '') === pathname)
           link.setAttribute('aria-current', 'page');
@@ -428,7 +433,7 @@ const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
       navigation.getBoundingClientRect();
     });
     document.addEventListener('astro:after-swap', () => {
-      const pathname = location.pathname.replace(/\/$/, '') || '/';
+      const pathname = activePathFor(location.pathname);
       current = null;
       for (const link of links) {
         const linkPath = new URL(link.href).pathname.replace(/\/$/, '') || '/';
