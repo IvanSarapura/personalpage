@@ -118,6 +118,19 @@ test('click opens the folder before navigating to the article', async ({ page })
   await expect(page).toHaveURL(/\/writing\/the-culture-of-technology-events\/?$/);
 });
 
+test('clicking the exposed sheet opens the article', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/writing/');
+  const stack = page.locator('.writing__stack');
+  await stack.hover();
+  const box = await stack.boundingBox();
+  if (!box) throw new Error('Folder is not visible');
+  await page.mouse.move(box.x + box.width + 10, box.y + box.height / 2);
+  await page.mouse.click(box.x + box.width + 10, box.y + box.height / 2);
+  await expect(page).toHaveURL(/\/writing\/the-culture-of-technology-events\/?$/);
+});
+
 test('the sheet leaves from its current position in a downward curve', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });

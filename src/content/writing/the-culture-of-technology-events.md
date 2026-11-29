@@ -1,9 +1,10 @@
 ---
 title: The Culture of Technology Events
-description: Notes on the spaces where ideas and people meet.
+description: Notes on the spaces where ideas and people meet, conversations begin, and communities grow.
 number: '01'
 lang: en
 status: example
+publishedAt: 2026-11-29
 ---
 
 ## A place for exchange

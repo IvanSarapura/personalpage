@@ -17,9 +17,12 @@ const cover = entry?.data ?? {
   status: 'empty',
 };
 const formattedDate = entry?.data.publishedAt
-  ? new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeZone: 'UTC' }).format(
-      entry.data.publishedAt,
-    )
+  ? new Intl.DateTimeFormat('de-DE', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(entry.data.publishedAt)
   : null;
 const sheetNotes = [
   {
@@ -52,7 +55,12 @@ const sheetNotes = [
 <div class="writing" transition:persist="writing-background">
   <div class="writing__stack">
     <div class="writing__folder writing__folder--back" aria-hidden="true"></div>
-    <input class="writing__toggle" type="checkbox" aria-label="Abrir vista previa del artículo" />
+    <input
+      id="writing-folder-toggle"
+      class="writing__toggle"
+      type="checkbox"
+      aria-label="Abrir vista previa del artículo"
+    />
     {sheetNotes.slice(1).map((note, index) => (
       <div
         class:list={[
@@ -79,8 +87,9 @@ const sheetNotes = [
         </div>
       </div>
     ))}
-    <div class="writing__sheet" aria-hidden="true">
-      <div class="writing__document">
+    <label for="writing-folder-toggle" class="writing__sheet">
+      <span class="writing__sheet-label">Abrir vista previa del artículo</span>
+      <div class="writing__document" aria-hidden="true">
         <div class="writing__document-meta">
           <span>WRITING / {cover.number}</span>
           {formattedDate && <span>{formattedDate}</span>}
@@ -98,11 +107,10 @@ const sheetNotes = [
           <span>{cover.number}</span>
         </div>
       </div>
-    </div>
+    </label>
     <div class="writing__sheet-shadow" aria-hidden="true"></div>
     <div class="writing__folder writing__folder--front">
       <div class="writing__index">
-        <span class="writing__index-label">Writing N°</span>
         <span class="writing__number">{cover.number}</span>
       </div>
       <h1 class="writing__heading" lang={cover.lang}>
@@ -111,17 +119,13 @@ const sheetNotes = [
       <div class="writing__lines">
         <p lang={cover.lang}>{cover.description}</p>
       </div>
-      {cover.status === 'empty' || cover.status === 'example' ? (
-        <span class="writing__date">
-          {cover.status === 'empty' ? 'Próximamente' : 'Vista previa'}
-        </span>
-      ) : (
-        formattedDate && (
-          <time class="writing__date" datetime={entry?.data.publishedAt?.toISOString()}>
-            {formattedDate}
-          </time>
-        )
-      )}
+      {formattedDate ? (
+        <time class="writing__date" datetime={entry?.data.publishedAt?.toISOString()}>
+          {formattedDate}
+        </time>
+      ) : cover.status === 'empty' ? (
+        <span class="writing__date">Próximamente</span>
+      ) : null}
     </div>
     {entry && (
       <a class="writing__link" href={`/writing/${entry.id}/`}>
@@ -133,6 +137,9 @@ const sheetNotes = [
 
 <style>
   .writing {
+    /* Alternative palette for future folders: front #c5c5c1, back #b8b8b4. */
+    --writing-folder-color: #c5c5c5;
+    --writing-folder-back: #b8b8b8;
     --writing-paper-back: #e3e2dc;
     --writing-paper-middle: #e9e8e2;
     --writing-paper-ink: #464640;
@@ -183,12 +190,12 @@ const sheetNotes = [
     position: absolute;
     inset: 0;
     border-radius: 1.25rem;
-    background: #c5c5c1 url('/notebook-grain.svg') repeat;
+    background: var(--writing-folder-color) url('/notebook-grain.svg') repeat;
   }
 
   .writing__folder--back {
     transform: translateX(1.1rem) scale(0.98);
-    background-color: #b8b8b4;
+    background-color: var(--writing-folder-back);
     box-shadow:
       inset -0.2rem 0 0.4rem rgb(0 0 0 / 0.08),
       0 1.5rem 3rem var(--writing-folder-ambient-shadow),
@@ -256,6 +263,19 @@ const sheetNotes = [
 
   .writing__sheet-shadow {
     pointer-events: none;
+  }
+
+  .writing__sheet {
+    cursor: pointer;
+  }
+
+  .writing__sheet-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .writing__sheet-shadow::after,
@@ -570,11 +590,6 @@ const sheetNotes = [
     gap: 1rem;
     padding-bottom: 0.5rem;
     border-bottom: 1px solid rgb(39 39 37 / 0.35);
-  }
-
-  .writing__index-label {
-    font-size: 1rem;
-    line-height: 1.2;
   }
 
   .writing__number {

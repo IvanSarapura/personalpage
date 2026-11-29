@@ -67,12 +67,13 @@ const formattedDate = date
           <article class="reading__article" lang={entry.data.lang}>
             <header class="reading__header">
               <div class="reading__meta">
-                <span>SEPTEMBER 16, 2026</span>
+                {date && formattedDate && (
+                  <time datetime={date.toISOString()}>
+                    {formattedDate.toLocaleUpperCase(entry.data.lang)}
+                  </time>
+                )}
                 <span>N°{entry.data.number}</span>
               </div>
-              {date && formattedDate && (
-                <time datetime={date.toISOString()}>{formattedDate}</time>
-              )}
               <h1 id="reading-title" tabindex="-1">
                 {entry.data.title}
               </h1>
