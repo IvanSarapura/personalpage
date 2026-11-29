@@ -1,3 +1,12 @@
+@font-face {
+  font-family: 'Lab Schibsted';
+  src: url('@fontsource/schibsted-grotesk/files/schibsted-grotesk-latin-400-normal.woff2')
+    format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+}
+
 .lab {
   --lab-line: var(--border);
   --lab-muted: var(--color-muted);
@@ -5,29 +14,7 @@
   margin-inline: auto;
   padding-block: 10rem 4rem;
   color: var(--text);
-  font-family: 'Schibsted Grotesk', system-ui, sans-serif;
-}
-
-.lab__header {
-  border-bottom: 1px solid var(--lab-line);
-  padding-bottom: 1.5rem;
-}
-
-.lab__header h1 {
-  margin: 0;
-  font-size: clamp(4rem, 10vw, 8rem);
-  line-height: 0.9;
-  font-weight: 700;
-  letter-spacing: -0.07em;
-}
-
-.lab__intro,
-.lab__notice,
-.lab__eyebrow {
-  max-width: 24rem;
-  margin: 0;
-  color: var(--lab-muted);
-  font-size: 0.9rem;
+  font-family: 'Lab Schibsted', system-ui, sans-serif;
 }
 
 .lab__controls:not([hidden]) {
@@ -210,34 +197,19 @@
   margin: 0;
 }
 
-.lab[data-view='list'] .lab__card {
-  display: grid;
-  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 1rem;
-  min-height: 5rem;
-  padding-block: 1rem;
-  border-bottom: 1px solid var(--lab-line);
-}
-
-.lab[data-view='list'] .lab__media,
-.lab[data-view='list'] .lab__description {
-  display: none;
-}
-
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__stage {
+.lab:is([data-view='wheel'], [data-view='list']) .lab__stage {
   height: 100svh;
   overflow: hidden;
   touch-action: pan-x pinch-zoom;
   cursor: grab;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) {
+.lab:is([data-view='wheel'], [data-view='list']) {
   width: 100%;
   padding: 0;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready, [data-view='grid']) .lab__header {
+.lab__header {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -248,8 +220,7 @@
   border: 0;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready, [data-view='grid'])
-  .lab__controls:not([hidden]) {
+.lab:is([data-view='wheel'], [data-view='list'], [data-view='grid']) .lab__controls:not([hidden]) {
   position: fixed;
   z-index: 20;
   bottom: max(1.25rem, env(safe-area-inset-bottom));
@@ -262,18 +233,18 @@
   overflow-x: clip;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__stage.is-dragging {
+.lab:is([data-view='wheel'], [data-view='list']) .lab__stage.is-dragging {
   cursor: grabbing;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__items {
+.lab:is([data-view='wheel'], [data-view='list']) .lab__items {
   position: relative;
   width: 100%;
   height: 100%;
   display: block;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item {
+.lab:is([data-view='wheel'], [data-view='list']) .lab__item {
   position: absolute;
   top: 50%;
   left: clamp(2.5rem, 8vw, 7rem);
@@ -281,55 +252,57 @@
   max-width: min(80vw, 44rem);
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item--clone {
+.lab:is([data-view='wheel'], [data-view='list']) .lab__item--clone {
   display: block;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item {
+.lab:is([data-view='wheel'], [data-view='list']) .lab__item {
   color: var(--color-muted);
+  transition: color 260ms ease;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item[data-active],
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item:focus-within {
+.lab:is([data-view='wheel'], [data-view='list']) .lab__item[data-active],
+.lab:is([data-view='wheel'], [data-view='list']) .lab__item:focus-within {
   color: var(--text);
 }
 
 @media (hover: hover) {
-  .lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item:hover {
+  .lab:is([data-view='wheel'], [data-view='list']) .lab__item:hover {
     color: var(--text);
   }
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__card {
+.lab:is([data-view='wheel'], [data-view='list']) .lab__card {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   color: inherit;
 }
 
-.lab[data-view='list'].is-ready .lab__card {
+.lab[data-view='list'] .lab__card {
   min-height: 0;
   padding: 0;
   border: 0;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__title {
+.lab:is([data-view='wheel'], [data-view='list']) .lab__title {
   font-size: clamp(2rem, 1.35rem + 3.2vw, 4rem);
+  /* Schibsted Grotesk 400: x-height 1080 / 2048 units per em. */
+  font-size-adjust: 0.527344;
   font-weight: 400;
   letter-spacing: -0.055em;
   line-height: 1.05;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready)
-  :is(.lab__media, .lab__number, .lab__description) {
+.lab:is([data-view='wheel'], [data-view='list']) :is(.lab__media, .lab__number, .lab__description) {
   display: none;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__category {
+.lab:is([data-view='wheel'], [data-view='list']) .lab__category {
   display: none;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item[data-active] .lab__category {
+.lab:is([data-view='wheel'], [data-view='list']) .lab__item[data-active] .lab__category {
   display: block;
   padding: 0.2rem 0.4rem;
   border-radius: 0.25rem;
@@ -340,7 +313,7 @@
   display: none;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__preview {
+.lab:is([data-view='wheel'], [data-view='list']) .lab__preview {
   position: absolute;
   display: block;
   top: 50%;
@@ -350,7 +323,7 @@
   pointer-events: none;
 }
 
-.lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__preview .lab__media {
+.lab:is([data-view='wheel'], [data-view='list']) .lab__preview .lab__media {
   display: block;
   border-radius: 0.35rem;
 }
@@ -371,27 +344,40 @@
   .lab {
     padding-top: 8rem;
   }
-  .lab__header {
-    display: block;
-  }
-  .lab__intro {
-    margin-top: 1rem;
-  }
-  .lab[data-view='list'] .lab__card {
-    grid-template-columns: 2rem minmax(0, 1fr);
-    gap: 0.5rem;
-  }
-  .lab[data-view='list'] .lab__category {
-    grid-column: 2;
-  }
-  .lab:is([data-view='wheel'], [data-view='list'].is-ready) {
+  .lab:is([data-view='wheel'], [data-view='list']) {
     padding: 0;
   }
-  .lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__item {
+  .lab:is([data-view='wheel'], [data-view='list']) .lab__item {
     left: 2.5rem;
     max-width: calc(100vw - 3rem);
   }
-  .lab:is([data-view='wheel'], [data-view='list'].is-ready) .lab__preview {
+  .lab:is([data-view='wheel'], [data-view='list']) .lab__preview {
     display: none;
+  }
+}
+
+/* Match the wheel's first frame before the interaction script has loaded. */
+.lab:not(.is-ready) .lab__item {
+  --spacing: clamp(48px, 10svh, 78px);
+  transform: translate(
+      calc(var(--desktop-x) * var(--spacing)),
+      calc(var(--desktop-y) * var(--spacing))
+    )
+    translateY(-50%) rotate(var(--desktop-angle));
+  transform-origin: left center;
+  opacity: var(--desktop-opacity);
+  z-index: var(--desktop-z);
+}
+
+@media (max-width: 679px) {
+  .lab:not(.is-ready) .lab__item {
+    --spacing: clamp(44px, 9svh, 52px);
+    transform: translate(
+        calc(var(--mobile-x) * var(--spacing)),
+        calc(var(--mobile-y) * var(--spacing))
+      )
+      translateY(-50%) rotate(var(--mobile-angle));
+    opacity: var(--mobile-opacity);
+    z-index: var(--mobile-z);
   }
 }

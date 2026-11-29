@@ -13,6 +13,9 @@ function mountLab() {
   const status = root?.querySelector<HTMLElement>('[data-lab-status]');
   if (!root || !stage || !controls || !status) return;
 
+  root
+    .querySelectorAll('[data-initial-clone], [data-initial-preview]')
+    .forEach((element) => element.remove());
   const items = Array.from(root.querySelectorAll<HTMLElement>('[data-lab-item]'));
   const cards = Array.from(root.querySelectorAll<HTMLElement>('[data-lab-card]'));
   const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-lab-view]'));
@@ -50,7 +53,7 @@ function mountLab() {
   const { signal } = controller;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let current = 0;
-  let view: LabView = reducedMotion.matches ? 'list' : 'wheel';
+  let view: LabView = 'wheel';
   const wheel = { position: 0 };
   const shape = { progress: view === 'wheel' ? 1 : 0 };
   let targetPosition = 0;
@@ -63,7 +66,7 @@ function mountLab() {
   let wheelSettle: ReturnType<typeof setTimeout> | undefined;
 
   const mod = (value: number) => ((value % items.length) + items.length) % items.length;
-  const isCarousel = () => view === 'wheel' || (view === 'list' && !reducedMotion.matches);
+  const isCarousel = () => view === 'wheel' || view === 'list';
 
   function updateSelected(announce = false) {
     items.forEach((item, index) => {
@@ -147,7 +150,7 @@ function mountLab() {
     gsap.killTweensOf(wheel);
     gsap.killTweensOf(shape);
     view = nextView;
-    root.classList.toggle('is-ready', !reducedMotion.matches);
+    root.classList.add('is-ready');
     root.dataset.view = view;
     stage.hidden = view === 'grid';
     buttons.forEach((button) =>
@@ -345,14 +348,14 @@ function mountLab() {
   reducedMotion.addEventListener(
     'change',
     () => {
-      setView(reducedMotion.matches ? 'list' : view, false);
+      setView(view, false);
     },
     { signal },
   );
 
-  controls.hidden = false;
   updateSelected();
   setView(view, false);
+  buttons.forEach((button) => (button.disabled = false));
 
   dispose = () => {
     controller.abort();

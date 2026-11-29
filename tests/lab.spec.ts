@@ -57,6 +57,7 @@ test('wheel highlights the selected and hovered project titles', async ({ page }
   const items = page.locator('[data-lab-item]');
   const active = items.filter({ has: page.getByRole('heading', { name: 'Pocket Pal' }) });
   const other = items.filter({ has: page.getByRole('heading', { name: 'Live Cursors' }) });
+  await expect(other).toHaveCSS('transition-duration', '0.26s');
   await page.mouse.move(1000, 50);
   const activeColor = await active
     .locator('.lab__title')
@@ -320,18 +321,92 @@ test('dragging from a project link does not activate it; a click does', async ({
 test('reduced-motion users can still change layouts', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/lab/');
+  await expect(page.locator('[data-lab-root]')).toHaveAttribute('data-view', 'wheel');
+  await expect(page.locator('[data-lab-root]')).toHaveClass(/is-ready/);
+  await expect(page.locator('.lab__header')).toHaveCSS('clip-path', 'inset(50%)');
   const wheel = page.locator('[data-lab-view="wheel"]');
   await wheel.click();
   await expect(wheel).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-lab-item]')).toHaveCount(11);
 });
 
-test('the project list is readable when JavaScript is unavailable', async ({ browser }) => {
+test('the wheel is rendered before JavaScript is available', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('/lab/');
   await expect(page.locator('[data-lab-item]')).toHaveCount(11);
   await expect(page.getByRole('heading', { name: 'Pocket Pal', exact: true })).toBeVisible();
-  await expect(page.locator('[data-lab-controls]')).toBeHidden();
+  await expect(page.locator('.lab__header')).toHaveCSS('clip-path', 'inset(50%)');
+  await expect(page.locator('.lab__number').first()).toBeHidden();
+  await expect(page.locator('.lab__card').first()).toHaveCSS('display', 'flex');
+  await expect(page.locator('[data-lab-root]')).toHaveAttribute('data-view', 'wheel');
+  await expect(page.locator('[data-lab-view="wheel"]')).toBeVisible();
+  await expect(page.locator('[data-lab-view="wheel"]')).toBeDisabled();
   await context.close();
+});
+
+test('reloading renders the wheel before its script finishes loading', async ({ page }) => {
+  let releaseScript!: () => void;
+  const scriptReady = new Promise<void>((resolve) => (releaseScript = resolve));
+  await page.route('**/*LabExplorer.astro_astro_type_script*', async (route) => {
+    await scriptReady;
+    await route.continue();
+  });
+  await page.goto('/lab/', { waitUntil: 'commit' });
+  const root = page.locator('[data-lab-root]');
+  await expect(root).toHaveAttribute('data-view', 'wheel');
+  await expect(page.locator('[data-lab-view="wheel"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-lab-view="wheel"]')).toBeDisabled();
+  const positions = await page.locator('[data-lab-item]').evaluateAll((items) =>
+    items.slice(0, 3).map((item) => ({
+      x: item.getBoundingClientRect().x,
+      transform: getComputedStyle(item).transform,
+    })),
+  );
+  expect(positions[1].transform).not.toBe('none');
+  expect(positions[2].x).toBeLessThan(positions[0].x);
+  releaseScript();
+  await expect(page.locator('[data-lab-view="wheel"]')).toBeEnabled();
+  await expect(root).toHaveAttribute('data-view', 'wheel');
+  await page.reload();
+  await expect(page.locator('[data-lab-view="wheel"]')).toBeEnabled();
+  await expect(root).toHaveAttribute('data-view', 'wheel');
+});
+
+test('wheel titles keep their dimensions when the script initializes after the font loads', async ({
+  page,
+}) => {
+  let releaseFont!: () => void;
+  let releaseScript!: () => void;
+  const fontGate = new Promise<void>((resolve) => (releaseFont = resolve));
+  const scriptGate = new Promise<void>((resolve) => (releaseScript = resolve));
+  await page.route('**/*latin-400-normal*.woff2', async (route) => {
+    await fontGate;
+    await route.continue();
+  });
+  await page.route('**/*LabExplorer.astro_astro_type_script*', async (route) => {
+    await scriptGate;
+    await route.continue();
+  });
+  await page.goto('/lab/', { waitUntil: 'commit' });
+  const title = page.locator('[data-lab-item] .lab__title').first();
+  await expect(title).toBeVisible();
+  const face = await page.evaluate(() =>
+    [...document.fonts]
+      .filter((font) => font.family === 'Lab Schibsted')
+      .map((font) => ({ display: font.display, status: font.status })),
+  );
+  expect(face).toEqual([{ display: 'block', status: 'loading' }]);
+  releaseFont();
+  await page.evaluate(() => document.fonts.load('400 32px "Lab Schibsted"'));
+  const before = await title.boundingBox();
+  releaseScript();
+  await expect(page.locator('[data-lab-view="wheel"]')).toBeEnabled();
+  const after = await title.boundingBox();
+  expect(before).not.toBeNull();
+  expect(after).not.toBeNull();
+  if (before && after) {
+    expect(Math.abs(before.width - after.width)).toBeLessThan(0.5);
+    expect(Math.abs(before.height - after.height)).toBeLessThan(0.5);
+  }
 });

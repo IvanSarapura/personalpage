@@ -1,33 +1,68 @@
 ---
 import { labProjects } from '../data/lab';
 import '../styles/lab.css';
+
+const count = labProjects.length;
+const entries = [
+  ...labProjects.map((project, index) => ({ project, index, cycle: 0 })),
+  ...(count > 1
+    ? labProjects.flatMap((project, index) =>
+        [-3, -2, -1, 1, 2].map((cycle) => ({ project, index, cycle })),
+      )
+    : []),
+];
+
+function initialPosition(index: number, cycle: number, factor: number) {
+  const distance = index + Math.round(-index / count) * count + cycle * count;
+  const step = (Math.PI * 2) / (count * factor);
+  const angle = distance * step;
+  const depth = Math.cos(angle);
+  return {
+    x: (depth - 1) / Math.sin(step),
+    y: Math.sin(angle) / Math.sin(step),
+    angle: (angle * 180) / Math.PI,
+    opacity: depth > 0 ? 1 : 0,
+    z: Math.round(depth * 100) + 101,
+  };
+}
+
+function initialStyles(index: number, cycle: number) {
+  const desktop = initialPosition(index, cycle, 4.5);
+  const mobile = initialPosition(index, cycle, 4.9);
+  return `--desktop-x: ${desktop.x}; --desktop-y: ${desktop.y}; --desktop-angle: ${desktop.angle}deg; --desktop-opacity: ${desktop.opacity}; --desktop-z: ${desktop.z}; --mobile-x: ${mobile.x}; --mobile-y: ${mobile.y}; --mobile-angle: ${mobile.angle}deg; --mobile-opacity: ${mobile.opacity}; --mobile-z: ${mobile.z}`;
+}
 ---
 
-<section class="lab" data-lab-root data-view="list" aria-labelledby="lab-heading">
+<section class="lab" data-lab-root data-view="wheel" aria-labelledby="lab-heading">
   <header class="lab__header">
-    <p class="lab__eyebrow">Iván Sarapura</p>
     <h1 id="lab-heading">Lab</h1>
-    <p class="lab__intro">Un espacio para explorar ideas e interacciones.</p>
-    <p class="lab__notice">Proyectos de ejemplo; el contenido definitivo está en preparación.</p>
   </header>
-  <div class="lab__controls" data-lab-controls role="group" aria-label="Vista de proyectos" hidden>
+  <div class="lab__controls" data-lab-controls role="group" aria-label="Vista de proyectos">
     <span class="lab__controls-indicator" aria-hidden="true"></span>
-    <button type="button" data-lab-view="list" aria-pressed="true">
+    <button type="button" data-lab-view="list" aria-pressed="false" disabled>
       LIST
     </button>
-    <button type="button" data-lab-view="wheel" aria-pressed="false">
+    <button type="button" data-lab-view="wheel" aria-pressed="true" disabled>
       WHEEL
     </button>
-    <button type="button" data-lab-view="grid" aria-pressed="false">
+    <button type="button" data-lab-view="grid" aria-pressed="false" disabled>
       GRID
     </button>
   </div>
   <div class="lab__stage" data-lab-stage>
     {labProjects.length === 0 && <p>No hay proyectos disponibles todavía.</p>}
     <ul class="lab__items" data-lab-items>
-      {labProjects.map((project, index) => (
-        <li class="lab__item" data-lab-item data-id={project.id}>
-          <article class="lab__card" data-lab-card>
+      {entries.map(({ project, index, cycle }) => (
+        <li
+          class:list={['lab__item', { 'lab__item--clone': cycle !== 0 }]}
+          data-lab-item={cycle === 0 ? '' : undefined}
+          data-id={cycle === 0 ? project.id : undefined}
+          data-initial-clone={cycle !== 0 ? '' : undefined}
+          data-active={index === 0 ? '' : undefined}
+          aria-hidden={cycle !== 0 ? 'true' : undefined}
+          style={initialStyles(index, cycle)}
+        >
+          <article class="lab__card" data-lab-card={cycle === 0 ? '' : undefined}>
             <div class="lab__media" aria-hidden={project.image ? undefined : 'true'}>
               {project.image && (
                 <img
@@ -45,7 +80,11 @@ import '../styles/lab.css';
             <span class="lab__number">{String(index + 1).padStart(2, '0')}</span>
             <div class="lab__details">
               <h2 class="lab__title">
-                {project.href ? <a href={project.href}>{project.title}</a> : project.title}
+                {project.href && cycle === 0 ? (
+                  <a href={project.href}>{project.title}</a>
+                ) : (
+                  project.title
+                )}
               </h2>
               <p class="lab__description">{project.description}</p>
             </div>
@@ -54,6 +93,22 @@ import '../styles/lab.css';
         </li>
       ))}
     </ul>
+    {labProjects[0] && (
+      <div class="lab__preview" data-initial-preview aria-hidden="true">
+        <div class="lab__media">
+          {labProjects[0].image ? (
+            <img
+              src={labProjects[0].image.src}
+              alt=""
+              width={labProjects[0].image.width}
+              height={labProjects[0].image.height}
+            />
+          ) : (
+            <span>01</span>
+          )}
+        </div>
+      </div>
+    )}
   </div>
   <p class="lab__status" data-lab-status aria-live="polite" aria-atomic="true"></p>
 </section>
