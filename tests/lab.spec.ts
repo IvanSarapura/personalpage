@@ -223,6 +223,35 @@ test('mobile controls remain usable without horizontal overflow', async ({ page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test('mobile wheel keeps compact spacing before and after initialization', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let releaseScript!: () => void;
+  const scriptGate = new Promise<void>((resolve) => (releaseScript = resolve));
+  await page.route('**/*LabExplorer.astro_astro_type_script*', async (route) => {
+    await scriptGate;
+    await route.continue();
+  });
+  await page.goto('/lab/', { waitUntil: 'commit' });
+  const items = page.locator('[data-lab-item]');
+  await expect(items).toHaveCount(11);
+  const getSpacing = () =>
+    items.evaluateAll((elements) => {
+      const positions = elements.slice(0, 2).map((element) => {
+        const matrix = new DOMMatrix(getComputedStyle(element).transform);
+        return matrix.f + (element as HTMLElement).offsetHeight / 2;
+      });
+      return positions[1] - positions[0];
+    });
+  const before = await getSpacing();
+  releaseScript();
+  await expect(page.locator('[data-lab-view="wheel"]')).toBeEnabled();
+  const after = await getSpacing();
+  expect(after).toBeGreaterThan(38);
+  expect(after).toBeLessThan(49);
+  expect(Math.abs(before - after)).toBeLessThan(1);
+});
+
 test('mobile navigation uses larger text and remains usable on small screens', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/lab/');

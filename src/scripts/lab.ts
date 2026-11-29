@@ -96,7 +96,7 @@ function mountLab() {
     const height = stage.clientHeight;
     const spacing =
       width < 680
-        ? Math.max(44, Math.min(height * 0.09, 52))
+        ? Math.max(40, Math.min(height * 0.075, 46))
         : Math.max(48, Math.min(height * 0.1, 78));
     const angleStep = (Math.PI * 2) / (items.length * (width < 680 ? 4.9 : 4.5));
     const radius = spacing / Math.sin(angleStep);
@@ -125,7 +125,7 @@ function mountLab() {
     if (animate && !reducedMotion.matches) {
       gsap.to(wheel, {
         position: targetPosition,
-        duration: entranceActive ? 1.15 : 0.65,
+        duration: entranceActive ? 1.7 : 0.65,
         ease: 'power3.out',
         onUpdate: renderWheel,
         onComplete: () => (entranceActive = false),

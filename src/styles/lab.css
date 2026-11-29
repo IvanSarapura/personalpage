@@ -385,7 +385,7 @@
 
 @media (max-width: 679px) {
   .lab[data-entrance]:not(.is-ready) .lab__item {
-    --spacing: clamp(44px, 9svh, 52px);
+    --spacing: clamp(40px, 7.5svh, 46px);
     transform: translate(
         calc(var(--mobile-x) * var(--spacing)),
         calc(var(--mobile-y) * var(--spacing))
