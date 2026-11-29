@@ -1,0 +1,152 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Writing | Iván Sarapura" description="Escritos de Iván Sarapura.">
+  <main id="main-content" class="writing" tabindex="-1">
+    <div class="writing__stack">
+      <div class="writing__folder writing__folder--back" aria-hidden="true"></div>
+      <div class="writing__folder writing__folder--front">
+        <div class="writing__index">
+          <span class="writing__index-label">Writing N°</span>
+          <span class="writing__number">01</span>
+        </div>
+        <h1 class="writing__heading">The Culture of Technologie Events</h1>
+        <div class="writing__lines">
+          <p>General ideas behind an innovator event of technological people</p>
+        </div>
+        <time class="writing__date" datetime="2026-11-29">
+          29.11.2026
+        </time>
+      </div>
+    </div>
+  </main>
+</Layout>
+
+<style>
+  .writing {
+    display: grid;
+    min-height: 100dvh;
+    padding: 1.5rem;
+    place-items: center;
+  }
+
+  .writing__stack {
+    position: relative;
+    width: min(70vw, 22rem, 55dvh);
+    aspect-ratio: 3 / 4;
+  }
+
+  .writing__stack::before {
+    position: absolute;
+    inset: 0;
+    border-radius: 1.25rem;
+    box-shadow:
+      0 1.5rem 3rem rgb(0 0 0 / 0.2),
+      0 0.4rem 0.9rem rgb(0 0 0 / 0.14),
+      0 0 0.75rem rgb(0 0 0 / 0.06);
+    content: '';
+  }
+
+  .writing__folder {
+    position: absolute;
+    inset: 0;
+    border-radius: 1.25rem;
+    background: #c5c5c1 url('/notebook-grain.svg') repeat;
+  }
+
+  .writing__folder--back {
+    transform: translateX(1.65rem) scale(0.98);
+    background-color: #b8b8b4;
+    box-shadow: inset -0.2rem 0 0.4rem rgb(0 0 0 / 0.08);
+  }
+
+  .writing__folder--front {
+    display: flex;
+    flex-direction: column;
+    --writing-line-height: clamp(1.625rem, 8vw, 2rem);
+    padding: clamp(1.5rem, 7vw, 2.25rem);
+    color: #272725;
+    font-family: 'Schibsted Grotesk', system-ui, sans-serif;
+    box-shadow:
+      0.25rem 0.2rem 0.75rem rgb(0 0 0 / 0.12),
+      0 0.08rem 0.2rem rgb(0 0 0 / 0.08);
+  }
+
+  .writing__index {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid rgb(39 39 37 / 0.35);
+  }
+
+  .writing__index-label {
+    font-size: 1rem;
+    line-height: 1.2;
+  }
+
+  .writing__number {
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .writing__heading {
+    margin: clamp(0.75rem, 4vw, 1.5rem) 0 0.75rem;
+    font-size: clamp(1.45rem, 4.3vw, 2.3rem);
+    font-weight: 500;
+    line-height: 1.05;
+    letter-spacing: -0.05em;
+    text-wrap: balance;
+  }
+
+  .writing__lines {
+    flex: 1;
+    min-height: calc(var(--writing-line-height) * 4);
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(var(--writing-line-height) - 1px),
+      rgb(39 39 37 / 0.2) calc(var(--writing-line-height) - 1px),
+      rgb(39 39 37 / 0.2) var(--writing-line-height)
+    );
+  }
+
+  .writing__lines p {
+    margin: var(--writing-line-height) 0 0;
+    font-size: 0.875rem;
+    line-height: var(--writing-line-height);
+  }
+
+  @media (min-width: 681px) {
+    .writing__lines {
+      background-size: 100% calc(100% - var(--writing-line-height));
+      background-repeat: no-repeat;
+    }
+  }
+
+  .writing__date {
+    align-self: flex-end;
+    margin-top: 0.5rem;
+    font-size: 0.8rem;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .writing__folder--front::before {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      to right,
+      rgb(0 0 0 / 0.17),
+      rgb(0 0 0 / 0.07) 0.45rem,
+      transparent 1.65rem
+    );
+    pointer-events: none;
+    content: '';
+  }
+</style>
