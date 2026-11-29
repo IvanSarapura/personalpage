@@ -1,4 +1,5 @@
 import { gsap } from 'gsap';
+import { LAB_ENTRANCE_POSITION } from '../data/lab-motion';
 type LabView = 'wheel' | 'list' | 'grid';
 
 let dispose: (() => void) | undefined;
@@ -57,6 +58,7 @@ function mountLab() {
   const wheel = { position: 0 };
   const shape = { progress: view === 'wheel' ? 1 : 0 };
   let targetPosition = 0;
+  let entranceActive = false;
   let pointerStart: number | null = null;
   let pointerId: number | null = null;
   let pointerMoved = false;
@@ -86,7 +88,7 @@ function mountLab() {
   function renderWheel() {
     if (!stage || !isCarousel()) return;
     const selected = mod(Math.round(wheel.position));
-    if (selected !== current) {
+    if (!entranceActive && selected !== current) {
       current = selected;
       updateSelected();
     }
@@ -123,9 +125,11 @@ function mountLab() {
     if (animate && !reducedMotion.matches) {
       gsap.to(wheel, {
         position: targetPosition,
-        duration: 0.65,
+        duration: entranceActive ? 1.15 : 0.65,
         ease: 'power3.out',
         onUpdate: renderWheel,
+        onComplete: () => (entranceActive = false),
+        onInterrupt: () => (entranceActive = false),
       });
     } else {
       wheel.position = targetPosition + offset;
@@ -147,6 +151,7 @@ function mountLab() {
     const carouselTransition =
       isCarousel() && nextView !== 'grid' && !reducedMotion.matches && animate;
     clearTimeout(wheelSettle);
+    if (entranceActive) wheel.position = targetPosition;
     gsap.killTweensOf(wheel);
     gsap.killTweensOf(shape);
     view = nextView;
@@ -215,7 +220,12 @@ function mountLab() {
       pointerSamples = [{ y: event.clientY, time: performance.now() }];
       clearTimeout(wheelSettle);
       if (event.target === stage) stage.focus({ preventScroll: true });
+      const interruptedEntrance = entranceActive;
       gsap.killTweensOf(wheel);
+      if (interruptedEntrance) {
+        wheel.position = targetPosition;
+        renderWheel();
+      }
       dragOrigin = wheel.position;
       targetPosition = wheel.position;
     },
@@ -354,7 +364,13 @@ function mountLab() {
   );
 
   updateSelected();
+  entranceActive = !reducedMotion.matches && items.length > 1;
+  targetPosition = entranceActive ? LAB_ENTRANCE_POSITION : 0;
   setView(view, false);
+  targetPosition = 0;
+  if (entranceActive) {
+    drawWheel(true);
+  }
   buttons.forEach((button) => (button.disabled = false));
 
   dispose = () => {

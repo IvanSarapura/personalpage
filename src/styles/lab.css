@@ -370,7 +370,7 @@
 }
 
 @media (max-width: 679px) {
-  .lab:not(.is-ready) .lab__item {
+  .lab[data-entrance]:not(.is-ready) .lab__item {
     --spacing: clamp(44px, 9svh, 52px);
     transform: translate(
         calc(var(--mobile-x) * var(--spacing)),
@@ -379,5 +379,29 @@
       translateY(-50%) rotate(var(--mobile-angle));
     opacity: var(--mobile-opacity);
     z-index: var(--mobile-z);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lab:not(.is-ready) .lab__item {
+    transform: translate(
+        calc(var(--desktop-start-x) * var(--spacing)),
+        calc(var(--desktop-start-y) * var(--spacing))
+      )
+      translateY(-50%) rotate(var(--desktop-start-angle));
+    opacity: var(--desktop-start-opacity);
+    z-index: var(--desktop-start-z);
+  }
+
+  @media (max-width: 679px) {
+    .lab[data-entrance]:not(.is-ready) .lab__item {
+      transform: translate(
+          calc(var(--mobile-start-x) * var(--spacing)),
+          calc(var(--mobile-start-y) * var(--spacing))
+        )
+        translateY(-50%) rotate(var(--mobile-start-angle));
+      opacity: var(--mobile-start-opacity);
+      z-index: var(--mobile-start-z);
+    }
   }
 }

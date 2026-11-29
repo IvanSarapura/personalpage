@@ -1,5 +1,6 @@
 ---
 import { labProjects } from '../data/lab';
+import { LAB_ENTRANCE_POSITION } from '../data/lab-motion';
 import '../styles/lab.css';
 
 const count = labProjects.length;
@@ -12,8 +13,9 @@ const entries = [
     : []),
 ];
 
-function initialPosition(index: number, cycle: number, factor: number) {
-  const distance = index + Math.round(-index / count) * count + cycle * count;
+function initialPosition(index: number, cycle: number, factor: number, position = 0) {
+  const distance =
+    index + Math.round((position - index) / count) * count + cycle * count - position;
   const step = (Math.PI * 2) / (count * factor);
   const angle = distance * step;
   const depth = Math.cos(angle);
@@ -29,11 +31,45 @@ function initialPosition(index: number, cycle: number, factor: number) {
 function initialStyles(index: number, cycle: number) {
   const desktop = initialPosition(index, cycle, 4.5);
   const mobile = initialPosition(index, cycle, 4.9);
-  return `--desktop-x: ${desktop.x}; --desktop-y: ${desktop.y}; --desktop-angle: ${desktop.angle}deg; --desktop-opacity: ${desktop.opacity}; --desktop-z: ${desktop.z}; --mobile-x: ${mobile.x}; --mobile-y: ${mobile.y}; --mobile-angle: ${mobile.angle}deg; --mobile-opacity: ${mobile.opacity}; --mobile-z: ${mobile.z}`;
+  const desktopStart = initialPosition(index, cycle, 4.5, LAB_ENTRANCE_POSITION);
+  const mobileStart = initialPosition(index, cycle, 4.9, LAB_ENTRANCE_POSITION);
+  return `--desktop-x: ${desktop.x}; --desktop-y: ${desktop.y}; --desktop-angle: ${desktop.angle}deg; --desktop-opacity: ${desktop.opacity}; --desktop-z: ${desktop.z}; --mobile-x: ${mobile.x}; --mobile-y: ${mobile.y}; --mobile-angle: ${mobile.angle}deg; --mobile-opacity: ${mobile.opacity}; --mobile-z: ${mobile.z}; --desktop-start-x: ${desktopStart.x}; --desktop-start-y: ${desktopStart.y}; --desktop-start-angle: ${desktopStart.angle}deg; --desktop-start-opacity: ${desktopStart.opacity}; --desktop-start-z: ${desktopStart.z}; --mobile-start-x: ${mobileStart.x}; --mobile-start-y: ${mobileStart.y}; --mobile-start-angle: ${mobileStart.angle}deg; --mobile-start-opacity: ${mobileStart.opacity}; --mobile-start-z: ${mobileStart.z}`;
 }
 ---
 
-<section class="lab" data-lab-root data-view="wheel" aria-labelledby="lab-heading">
+<noscript>
+  <style is:inline>
+    @media (prefers-reduced-motion: no-preference) {
+      .lab[data-entrance]:not(.is-ready) .lab__item {
+        transform: translate(
+            calc(var(--desktop-x) * var(--spacing)),
+            calc(var(--desktop-y) * var(--spacing))
+          )
+          translateY(-50%) rotate(var(--desktop-angle));
+        opacity: var(--desktop-opacity);
+        z-index: var(--desktop-z);
+      }
+      @media (max-width: 679px) {
+        .lab[data-entrance]:not(.is-ready) .lab__item {
+          transform: translate(
+              calc(var(--mobile-x) * var(--spacing)),
+              calc(var(--mobile-y) * var(--spacing))
+            )
+            translateY(-50%) rotate(var(--mobile-angle));
+          opacity: var(--mobile-opacity);
+          z-index: var(--mobile-z);
+        }
+      }
+    }
+  </style>
+</noscript>
+<section
+  class="lab"
+  data-lab-root
+  data-view="wheel"
+  data-entrance={count > 1 ? '' : undefined}
+  aria-labelledby="lab-heading"
+>
   <header class="lab__header">
     <h1 id="lab-heading">Lab</h1>
   </header>

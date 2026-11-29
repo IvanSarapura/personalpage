@@ -342,6 +342,14 @@ test('the wheel is rendered before JavaScript is available', async ({ browser })
   await expect(page.locator('[data-lab-root]')).toHaveAttribute('data-view', 'wheel');
   await expect(page.locator('[data-lab-view="wheel"]')).toBeVisible();
   await expect(page.locator('[data-lab-view="wheel"]')).toBeDisabled();
+  const rotation = await page
+    .locator('[data-lab-item]')
+    .first()
+    .evaluate((item) => {
+      const matrix = new DOMMatrix(getComputedStyle(item).transform);
+      return Math.abs(Math.atan2(matrix.b, matrix.a));
+    });
+  expect(rotation).toBeLessThan(0.001);
   await context.close();
 });
 
@@ -376,6 +384,7 @@ test('reloading renders the wheel before its script finishes loading', async ({ 
 test('wheel titles keep their dimensions when the script initializes after the font loads', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   let releaseFont!: () => void;
   let releaseScript!: () => void;
   const fontGate = new Promise<void>((resolve) => (releaseFont = resolve));
@@ -409,4 +418,32 @@ test('wheel titles keep their dimensions when the script initializes after the f
     expect(Math.abs(before.width - after.width)).toBeLessThan(0.5);
     expect(Math.abs(before.height - after.height)).toBeLessThan(0.5);
   }
+});
+
+test('wheel enters upward and settles on the initial project', async ({ page }) => {
+  let releaseScript!: () => void;
+  const scriptGate = new Promise<void>((resolve) => (releaseScript = resolve));
+  await page.route('**/*LabExplorer.astro_astro_type_script*', async (route) => {
+    await scriptGate;
+    await route.continue();
+  });
+  await page.goto('/lab/', { waitUntil: 'commit' });
+  const item = page.locator('[data-lab-item]').first();
+  await expect(item).toBeVisible();
+  const initial = await item.evaluate((element) => element.getBoundingClientRect().y);
+  releaseScript();
+  await expect(page.locator('[data-lab-view="wheel"]')).toBeEnabled();
+  await expect(item).toHaveAttribute('data-active', '');
+  await expect
+    .poll(() =>
+      item.evaluate((element) => {
+        const matrix = new DOMMatrix(getComputedStyle(element).transform);
+        return Math.abs(Math.atan2(matrix.b, matrix.a));
+      }),
+    )
+    .toBeLessThan(0.001);
+  const final = await item.evaluate((element) => element.getBoundingClientRect().y);
+  expect(final).toBeLessThan(initial - 70);
+  await expect(item).toHaveAttribute('data-active', '');
+  await expect(item).toContainText('Pocket Pal');
 });
