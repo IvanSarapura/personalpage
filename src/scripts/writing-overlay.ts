@@ -167,8 +167,7 @@ function returnReadingToTop(dialog: HTMLDialogElement): Promise<boolean> {
   });
 }
 
-function mountMobileContents(dialog: HTMLDialogElement) {
-  const details = dialog.querySelector<HTMLDetailsElement>('.reading__mobile-toc');
+function mountContents(dialog: HTMLDialogElement, details: HTMLDetailsElement) {
   const label = details?.querySelector<HTMLElement>('.reading__current-section');
   const labelText = label?.querySelector<HTMLElement>('.reading__section-text');
   const labelCopy = label?.querySelector<HTMLElement>('.reading__section-copy');
@@ -180,6 +179,7 @@ function mountMobileContents(dialog: HTMLDialogElement) {
   const controller = new AbortController();
   let frame = 0;
   let panelAnimation: Animation | undefined;
+  const offset = details.classList.contains('reading__desktop-toc') ? '-0.375rem' : '0.375rem';
   const closePanel = (animate: boolean) => {
     panelAnimation?.cancel();
     delete details.dataset.closing;
@@ -194,7 +194,7 @@ function mountMobileContents(dialog: HTMLDialogElement) {
     const closing = panel.animate(
       [
         { opacity: 1, transform: 'translateY(0) scaleY(1)' },
-        { opacity: 0, transform: 'translateY(0.375rem) scaleY(0.96)' },
+        { opacity: 0, transform: `translateY(${offset}) scaleY(0.96)` },
       ],
       { duration: 180, easing: 'ease-in' },
     );
@@ -226,7 +226,7 @@ function mountMobileContents(dialog: HTMLDialogElement) {
       details.open = true;
       panelAnimation = panel.animate(
         [
-          { opacity: 0, transform: 'translateY(0.375rem) scaleY(0.96)' },
+          { opacity: 0, transform: `translateY(${offset}) scaleY(0.96)` },
           { opacity: 1, transform: 'translateY(0) scaleY(1)' },
         ],
         { duration: 200, easing: 'ease-out' },
@@ -344,7 +344,9 @@ function mountArticle() {
     return;
   }
   dialog.classList.add('reading-overlay--enhanced');
-  mountMobileContents(dialog);
+  dialog
+    .querySelectorAll<HTMLDetailsElement>('.reading__mobile-toc, .reading__desktop-toc')
+    .forEach((details) => mountContents(dialog, details));
   if (header) {
     const controller = new AbortController();
     let previousScroll = dialog.scrollTop;

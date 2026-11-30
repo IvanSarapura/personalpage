@@ -17,7 +17,7 @@ test('reading surfaces follow the selected theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/writing/the-culture-of-technology-events/');
   const article = page.locator('.reading__article');
-  const aside = page.locator('.reading__aside');
+  const aside = page.locator('.reading__desktop-toc');
   await expect(article).toHaveCSS('background-color', 'rgb(51, 51, 51)');
   await expect(aside).toHaveCSS('background-color', 'rgb(38, 38, 38)');
   await page.locator('html').evaluate((root) => root.setAttribute('data-theme', 'light'));
@@ -246,6 +246,7 @@ test('article is directly accessible with a working table of contents', async ({
   await expect(
     page.getByRole('heading', { name: 'The Culture of Technology Events', level: 1 }),
   ).toBeVisible();
+  await page.locator('.reading__desktop-toc summary').click();
   const contents = page.getByRole('navigation', { name: 'Table of contents' });
   const firstLink = contents.locator('a').first();
   const fragment = await firstLink.getAttribute('href');
