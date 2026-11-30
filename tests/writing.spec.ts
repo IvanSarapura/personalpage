@@ -42,9 +42,9 @@ test('hover reveals the sheet and leaving restores the folder', async ({ page })
   await expect
     .poll(async () => {
       const box = await cover.boundingBox();
-      return box && initialCover ? Math.abs(box.width - initialCover.width) : Infinity;
+      return box && initialCover ? box.width / initialCover.width : 0;
     })
-    .toBeLessThan(4);
+    .toBeGreaterThan(0.75);
   await page.mouse.move(0, 0);
   await expect.poll(position).toBeCloseTo(initial, 0);
   await expect(
@@ -85,6 +85,13 @@ test('hovering the exposed sheet opens the folder further', async ({ browser }) 
   await expect
     .poll(() => cover.evaluate((element) => new DOMMatrix(getComputedStyle(element).transform).m13))
     .toBeGreaterThan(firstAngle);
+  const previewAngle = await cover.evaluate(
+    (element) => new DOMMatrix(getComputedStyle(element).transform).m13,
+  );
+  await page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' }).check();
+  await expect
+    .poll(() => cover.evaluate((element) => new DOMMatrix(getComputedStyle(element).transform).m13))
+    .toBeGreaterThan(previewAngle);
   await context.close();
 });
 
@@ -108,6 +115,40 @@ test('keyboard opens the article without JavaScript', async ({ browser }) => {
     page.getByRole('heading', { name: 'The Culture of Technology Events', level: 1 }),
   ).toBeVisible();
   await context.close();
+});
+
+test('the folder opens wider on mobile and desktop', async ({ browser }) => {
+  for (const [width, minimumAngle] of [
+    [390, 0.69],
+    [1280, 0.69],
+  ]) {
+    const context = await browser.newContext({
+      viewport: { width, height: 800 },
+      javaScriptEnabled: false,
+      reducedMotion: 'reduce',
+    });
+    const page = await context.newPage();
+    await page.goto('/writing/');
+    await page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' }).check();
+    const angle = await page
+      .locator('.writing__folder--front')
+      .evaluate((element) => new DOMMatrix(getComputedStyle(element).transform).m13);
+    expect(angle).toBeGreaterThan(minimumAngle);
+    const projection = await page.locator('.writing__folder--front').evaluate((element) => {
+      const matrix = new DOMMatrix(getComputedStyle(element).transform);
+      const rightEdge = matrix.transformPoint(
+        new DOMPoint((element as HTMLElement).offsetWidth, 0),
+      );
+      return 1 / rightEdge.w;
+    });
+    expect(projection).toBeGreaterThan(1.08);
+    expect(projection).toBeLessThan(1.4);
+    const lighting = await page
+      .locator('.writing__folder--front')
+      .evaluate((element) => Number(getComputedStyle(element, '::after').opacity));
+    expect(lighting).toBeGreaterThan(0);
+    await context.close();
+  }
 });
 
 test('click opens the folder before navigating to the article', async ({ page }) => {

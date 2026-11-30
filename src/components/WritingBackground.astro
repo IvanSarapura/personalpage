@@ -181,6 +181,10 @@ const sheetNotes = [
 
   .writing__stack {
     --writing-folder-motion: 775ms cubic-bezier(0.3, 0.5, 0.28, 1);
+    --writing-folder-preview: -22deg;
+    --writing-sheet-preview: -34deg;
+    --writing-folder-open-wide: -45deg;
+    --writing-cover-perspective: 125rem;
     position: relative;
     width: min(70vw, 22rem, 55dvh);
     aspect-ratio: 3 / 4;
@@ -380,7 +384,7 @@ const sheetNotes = [
       0.25rem 0.2rem 0.75rem var(--writing-cover-shadow),
       0 0.08rem 0.2rem rgb(0 0 0 / 0.08);
     transform-origin: left center;
-    transform: perspective(3000px) rotateY(0deg);
+    transform: perspective(var(--writing-cover-perspective)) rotateY(0deg);
   }
 
   .writing__toggle:focus-visible ~ .writing__folder--front {
@@ -411,7 +415,12 @@ const sheetNotes = [
   }
 
   .writing__toggle:checked ~ .writing__folder--front {
-    transform: perspective(3000px) rotateY(-17deg);
+    transform: perspective(var(--writing-cover-perspective))
+      rotateY(var(--writing-folder-open-wide));
+  }
+
+  .writing__toggle:checked ~ .writing__folder--front::after {
+    opacity: 1;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -434,8 +443,13 @@ const sheetNotes = [
       transform: translate(-0.2rem, -0.35rem);
     }
 
-    .writing__stack:hover .writing__folder--front {
-      transform: perspective(3000px) rotateY(-17deg);
+    .writing__stack:hover .writing__folder--front:not(:where(.writing__toggle:checked ~ *)) {
+      transform: perspective(var(--writing-cover-perspective))
+        rotateY(var(--writing-folder-preview));
+    }
+
+    .writing__stack:hover .writing__folder--front:not(:where(.writing__toggle:checked ~ *))::after {
+      opacity: 0.6;
     }
   }
 
@@ -479,10 +493,6 @@ const sheetNotes = [
     .writing__toggle:checked ~ .writing__under-sheet::after {
       opacity: 0.6;
       transform: translate(0.3rem, 0.65rem);
-    }
-
-    .writing__toggle:checked ~ .writing__folder--front {
-      transform: perspective(3000px) rotateY(-32deg);
     }
   }
 
@@ -529,9 +539,22 @@ const sheetNotes = [
       transform: translate(0.3rem, 0.65rem);
     }
 
-    .writing__sheet:hover ~ .writing__folder--front,
+    .writing__sheet:hover ~ .writing__folder--front:not(:where(.writing__toggle:checked ~ *)) {
+      transform: perspective(var(--writing-cover-perspective)) rotateY(var(--writing-sheet-preview));
+    }
+
     .writing__stack:hover .writing__toggle:checked ~ .writing__folder--front {
-      transform: perspective(3000px) rotateY(-32deg);
+      transform: perspective(var(--writing-cover-perspective))
+        rotateY(var(--writing-folder-open-wide));
+    }
+
+    .writing__sheet:hover
+      ~ .writing__folder--front:not(:where(.writing__toggle:checked ~ *))::after {
+      opacity: 0.8;
+    }
+
+    .writing__stack:hover .writing__toggle:checked ~ .writing__folder--front::after {
+      opacity: 1;
     }
   }
 
@@ -574,6 +597,10 @@ const sheetNotes = [
 
     .writing__folder--front {
       transition: transform var(--writing-folder-motion);
+    }
+
+    .writing__folder--front::after {
+      transition: opacity var(--writing-folder-motion);
     }
   }
 
@@ -651,6 +678,22 @@ const sheetNotes = [
       rgb(0 0 0 / 0.07) 0.45rem,
       transparent 1.65rem
     );
+    pointer-events: none;
+    content: '';
+  }
+
+  .writing__folder--front::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      100deg,
+      rgb(0 0 0 / 0.06),
+      transparent 35%,
+      rgb(255 255 255 / 0.08) 75%,
+      rgb(255 255 255 / 0.03)
+    );
+    opacity: 0;
     pointer-events: none;
     content: '';
   }
