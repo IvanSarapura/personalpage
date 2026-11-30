@@ -14,9 +14,6 @@ const activePath = pathname.startsWith('/writing/') ? '/writing' : pathname;
 ---
 
 <header class="site-header" transition:persist="site-header" transition:animate="none">
-  <a class="skip-link" href="#main-content">
-    Saltar al contenido
-  </a>
   <div class="header-inner">
     <a class="brand" href="/" aria-label="Iván Sarapura, inicio">
       <span class="brand-mark" aria-hidden="true">
@@ -549,8 +546,7 @@ const activePath = pathname.startsWith('/writing/') ? '/writing' : pathname;
       .notifications,
       .theme-controls,
       .theme-controls button,
-      .theme-indicator,
-      .skip-link
+      .theme-indicator
     ) {
     transition: none;
   }
@@ -720,8 +716,7 @@ const activePath = pathname.startsWith('/writing/') ? '/writing' : pathname;
     .navigation,
     .search-shortcut,
     .notifications,
-    .theme-controls,
-    .skip-link {
+    .theme-controls {
       transition:
         color 260ms ease,
         background-color 260ms ease,
@@ -837,19 +832,6 @@ const activePath = pathname.startsWith('/writing/') ? '/writing' : pathname;
   .theme-controls svg {
     width: 1.125rem;
     height: 1.125rem;
-  }
-  .skip-link {
-    position: fixed;
-    left: 1rem;
-    top: 1rem;
-    padding: 0.7rem;
-    background: var(--surface);
-    color: var(--text);
-    transform: translateY(-200%);
-    pointer-events: auto;
-  }
-  .skip-link:focus {
-    transform: translateY(0);
   }
   @media (forced-colors: active) {
     .navigation a {

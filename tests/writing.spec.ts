@@ -361,6 +361,73 @@ test('the mobile site menu works while reading', async ({ page }) => {
   await expect(page).toHaveURL(/\/lab\/?$/);
 });
 
+test('mobile contents tracks the current section and navigates between sections', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/writing/the-culture-of-technology-events/');
+  const contents = page.locator('.reading__mobile-toc');
+  const summary = contents.locator('summary');
+  const close = page.locator('.reading__mobile-back');
+  const summaryBox = (await summary.boundingBox())!;
+  const closeBox = (await close.boundingBox())!;
+  expect(summaryBox.x + summaryBox.width).toBeLessThanOrEqual(closeBox.x);
+  expect(closeBox.y + closeBox.height).toBeGreaterThan(750);
+  await expect(summary).toContainText('A place for exchange');
+  await summary.click();
+  const menuBox = (await contents.locator('nav').boundingBox())!;
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(summaryBox.y);
+  await contents.getByRole('link', { name: 'Designing for connection' }).click();
+  await expect(contents).not.toHaveAttribute('open', '');
+  await expect(summary).toContainText('Designing for connection');
+  await expect(page).toHaveURL(/#designing-for-connection$/);
+});
+
+test('mobile navigation hides while scrolling down and returns while scrolling up', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/writing/the-culture-of-technology-events/');
+  const overlay = page.locator('.reading-overlay');
+  const header = overlay.locator('.site-header');
+  const originalTop = (await header.boundingBox())!.y;
+  await overlay.evaluate((element) => (element.scrollTop = 400));
+  await expect.poll(async () => (await header.boundingBox())!.y).toBeLessThan(originalTop);
+  await overlay.evaluate((element) => (element.scrollTop = 250));
+  await expect.poll(async () => (await header.boundingBox())!.y).toBe(originalTop);
+});
+
+test('overflowing mobile section text loops in one direction and can be paused', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/writing/the-culture-of-technology-events/');
+  const contents = page.locator('.reading__mobile-toc');
+  const label = contents.locator('.reading__current-section');
+  const track = contents.locator('.reading__section-track');
+  await expect(label).toHaveClass(/is-overflowing/);
+  await expect(track).toHaveCSS('animation-direction', 'normal');
+  const positions = await track.evaluate((element) => {
+    const animation = element.getAnimations()[0];
+    animation.pause();
+    animation.currentTime = 1000;
+    const start = new DOMMatrix(getComputedStyle(element).transform).m41;
+    animation.currentTime = 2000;
+    const end = new DOMMatrix(getComputedStyle(element).transform).m41;
+    animation.play();
+    return { start, end };
+  });
+  expect(positions.end).toBeLessThan(positions.start);
+  await contents.locator('summary').click();
+  await contents.getByRole('button', { name: 'Pause scrolling text' }).click();
+  await expect(contents).toHaveAttribute('data-scroll-paused', '');
+  await contents.locator('summary').click();
+  await expect(track).toHaveCSS('animation-play-state', 'paused');
+});
+
 test('mouse wheel scrolling is smoothed without intercepting reduced motion or trackpad deltas', async ({
   page,
 }) => {

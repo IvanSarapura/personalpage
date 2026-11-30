@@ -45,6 +45,60 @@ const formattedDate = date
       <WritingBackground />
     </div>
     <dialog open class="reading-overlay" aria-labelledby="reading-title">
+      <div class="reading__mobile-controls">
+        {sections.length > 1 && (
+          <details class="reading__mobile-toc" lang={entry.data.lang}>
+            <summary>
+              <span class="reading__current-section">
+                <span class="reading__section-track">
+                  <span class="reading__section-text">{sections[0].text}</span>
+                  <span class="reading__section-copy" aria-hidden="true">
+                    {sections[0].text}
+                  </span>
+                </span>
+              </span>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                aria-hidden="true"
+              >
+                <path d="m6 15 6-6 6 6" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </summary>
+            <nav aria-label="Table of contents">
+              <ul>
+                {sections.map((section) => (
+                  <li>
+                    <a href={`#${section.slug}`}>{section.text}</a>
+                  </li>
+                ))}
+              </ul>
+              <button class="reading__pause-scroll" type="button" hidden>
+                {entry.data.lang === 'es' ? 'Pausar texto' : 'Pause scrolling text'}
+              </button>
+            </nav>
+          </details>
+        )}
+        <a
+          class="reading__mobile-back"
+          href="/writing/"
+          aria-label="Volver a Writing"
+          title="Volver a Writing"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M6 6l12 12M18 6 6 18"></path>
+          </svg>
+        </a>
+      </div>
       <div class="reading">
         <div class="reading__layout">
           <aside class="reading__aside" lang={entry.data.lang}>
@@ -123,6 +177,9 @@ const formattedDate = date
   .reading__layout {
     display: grid;
     gap: 1rem;
+  }
+  .reading__mobile-controls {
+    display: none;
   }
   .reading__aside,
   .reading__article {
@@ -266,6 +323,217 @@ const formattedDate = date
   .reading a:focus-visible {
     outline: 2px solid var(--text);
     outline-offset: 4px;
+  }
+
+  @media (max-width: 600px) {
+    .reading {
+      padding-block-end: calc(6rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .reading__aside {
+      display: none;
+    }
+
+    .reading__mobile-controls {
+      position: fixed;
+      z-index: 20;
+      bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      width: 10.9rem;
+      max-width: calc(100% - 2rem);
+      transform: translateX(-50%);
+    }
+
+    .reading__mobile-toc {
+      display: block;
+      position: relative;
+      flex: 1 1 auto;
+      width: 0;
+      min-width: 0;
+    }
+
+    .reading__mobile-toc summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      min-height: 2.75rem;
+      padding: 0.6rem 0.875rem;
+      border: 1px solid var(--border);
+      border-radius: 0.35rem;
+      background: var(--surface);
+      box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.15);
+      color: var(--text);
+      font-size: 0.875rem;
+      line-height: 1.3;
+      list-style: none;
+      cursor: pointer;
+    }
+
+    .reading__mobile-toc summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .reading__current-section {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .reading__section-track,
+    .reading__section-text {
+      display: inline-block;
+    }
+
+    .reading__section-copy {
+      display: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .reading__current-section.is-overflowing {
+        text-overflow: clip;
+      }
+
+      .reading__current-section.is-overflowing .reading__section-track {
+        display: inline-flex;
+        gap: 2rem;
+        animation: reading-section-scroll var(--reading-scroll-duration, 10s) linear infinite;
+      }
+
+      .reading__current-section.is-overflowing .reading__section-copy {
+        display: inline-block;
+      }
+
+      .reading__mobile-toc[open] .reading__section-track,
+      .reading__mobile-toc[data-scroll-paused] .reading__section-track {
+        animation-play-state: paused;
+      }
+    }
+
+    .reading__mobile-toc summary svg {
+      flex: none;
+      width: 1.125rem;
+      height: 1.125rem;
+    }
+
+    .reading__mobile-toc[open] summary svg {
+      transform: rotate(180deg);
+    }
+
+    .reading__mobile-toc nav {
+      position: absolute;
+      inset: auto 0 calc(100% + 0.5rem);
+      max-height: min(50dvh, 20rem);
+      overflow-y: auto;
+      padding: 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 0.35rem;
+      background: var(--surface);
+      box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.15);
+    }
+
+    .reading__mobile-toc ul {
+      display: grid;
+      gap: 0.125rem;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+
+    .reading__mobile-toc a {
+      display: block;
+      padding: 0.65rem 0.5rem;
+      border-radius: 0.2rem;
+      color: var(--text);
+      font-size: 0.875rem;
+      text-decoration: none;
+    }
+
+    .reading__mobile-toc a:hover,
+    .reading__mobile-toc a[aria-current='location'] {
+      background: var(--surface-active);
+    }
+
+    .reading__mobile-toc a[aria-current='location'] {
+      font-weight: 600;
+    }
+
+    .reading__pause-scroll:not([hidden]) {
+      display: block;
+      width: 100%;
+      margin-top: 0.4rem;
+      padding: 0.65rem 0.5rem;
+      border: 0;
+      border-top: 1px solid var(--border);
+      background: transparent;
+      color: var(--color-muted);
+      font: inherit;
+      font-size: 0.8rem;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .reading__back {
+      display: none;
+    }
+
+    .reading__article {
+      margin-block-start: 0;
+    }
+
+    .reading__mobile-back {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 2.75rem;
+      height: 2.75rem;
+      border: 1px solid var(--border);
+      border-radius: 0.35rem;
+      background: var(--surface);
+      box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.15);
+      color: var(--text);
+    }
+
+    .reading__mobile-back svg {
+      width: 1.125rem;
+      height: 1.125rem;
+    }
+
+    .reading__mobile-controls :is(summary, a, button):focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    .reading__meta {
+      font-size: 0.8125rem;
+    }
+
+    .reading__header h1 {
+      font-size: clamp(2rem, 1.4rem + 3vw, 2.5rem);
+      line-height: 1.1;
+    }
+
+    .reading__body {
+      font-size: 1rem;
+      line-height: 1.7;
+    }
+
+    .reading__body :global(h2) {
+      font-size: 1.375rem;
+    }
+  }
+
+  @keyframes reading-section-scroll {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(calc(-1 * var(--reading-loop-distance)));
+    }
   }
 
   @media (min-width: 900px) {
