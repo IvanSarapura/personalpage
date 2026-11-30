@@ -172,17 +172,72 @@ function mountMobileContents(dialog: HTMLDialogElement) {
   const label = details?.querySelector<HTMLElement>('.reading__current-section');
   const labelText = label?.querySelector<HTMLElement>('.reading__section-text');
   const labelCopy = label?.querySelector<HTMLElement>('.reading__section-copy');
-  const pauseButton = details?.querySelector<HTMLButtonElement>('.reading__pause-scroll');
-  if (!details || !label || !labelText || !labelCopy || !pauseButton) return;
+  const summary = details?.querySelector<HTMLElement>('summary');
+  const panel = details?.querySelector<HTMLElement>('nav');
+  if (!details || !label || !labelText || !labelCopy || !summary || !panel) return;
   const links = [...details.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')];
   const sections = links.map((link) => document.getElementById(link.hash.slice(1)));
   const controller = new AbortController();
   let frame = 0;
+  let panelAnimation: Animation | undefined;
+  const closePanel = (animate: boolean) => {
+    panelAnimation?.cancel();
+    delete details.dataset.closing;
+    panel.inert = false;
+    if (!details.open) return;
+    if (!animate || reducedMotion()) {
+      details.open = false;
+      return;
+    }
+    details.dataset.closing = '';
+    panel.inert = true;
+    const closing = panel.animate(
+      [
+        { opacity: 1, transform: 'translateY(0) scaleY(1)' },
+        { opacity: 0, transform: 'translateY(0.375rem) scaleY(0.96)' },
+      ],
+      { duration: 180, easing: 'ease-in' },
+    );
+    panelAnimation = closing;
+    void closing.finished.then(
+      () => {
+        if (panelAnimation !== closing) return;
+        details.open = false;
+        delete details.dataset.closing;
+        panel.inert = false;
+        panelAnimation = undefined;
+      },
+      () => {},
+    );
+  };
+
+  summary.addEventListener(
+    'click',
+    (event) => {
+      if (reducedMotion()) return;
+      event.preventDefault();
+      if (details.open && !details.hasAttribute('data-closing')) {
+        closePanel(true);
+        return;
+      }
+      panelAnimation?.cancel();
+      delete details.dataset.closing;
+      panel.inert = false;
+      details.open = true;
+      panelAnimation = panel.animate(
+        [
+          { opacity: 0, transform: 'translateY(0.375rem) scaleY(0.96)' },
+          { opacity: 1, transform: 'translateY(0) scaleY(1)' },
+        ],
+        { duration: 200, easing: 'ease-out' },
+      );
+    },
+    { signal: controller.signal },
+  );
   const measureLabel = () => {
     const overflow = Math.max(0, labelText.offsetWidth - label.clientWidth);
     label.classList.toggle('is-overflowing', overflow > 1);
     label.style.setProperty('--reading-loop-distance', `calc(${labelText.offsetWidth}px + 2rem)`);
-    pauseButton.hidden = overflow <= 1 || reducedMotion();
   };
   const labelObserver = new ResizeObserver(measureLabel);
   labelObserver.observe(label);
@@ -217,35 +272,18 @@ function mountMobileContents(dialog: HTMLDialogElement) {
   details.addEventListener(
     'click',
     (event) => {
-      if (event.target instanceof Element && event.target.closest('a')) details.open = false;
+      if (event.target instanceof Element && event.target.closest('a')) closePanel(false);
     },
     { signal: controller.signal },
   );
-  pauseButton.addEventListener(
-    'click',
-    () => {
-      const paused = details.toggleAttribute('data-scroll-paused');
-      pauseButton.textContent =
-        details.lang === 'es'
-          ? paused
-            ? 'Reanudar texto'
-            : 'Pausar texto'
-          : paused
-            ? 'Resume scrolling text'
-            : 'Pause scrolling text';
-    },
-    { signal: controller.signal },
-  );
-  const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-  motionPreference.addEventListener('change', measureLabel, { signal: controller.signal });
   details.addEventListener(
     'keydown',
     (event) => {
       if (event.key === 'Escape' && details.open) {
         event.preventDefault();
         event.stopPropagation();
-        details.open = false;
-        details.querySelector<HTMLElement>('summary')?.focus();
+        closePanel(true);
+        summary.focus();
       }
     },
     { signal: controller.signal },
@@ -254,6 +292,7 @@ function mountMobileContents(dialog: HTMLDialogElement) {
     'astro:before-swap',
     () => {
       cancelAnimationFrame(frame);
+      panelAnimation?.cancel();
       labelObserver.disconnect();
       controller.abort();
     },
@@ -267,7 +306,9 @@ async function closeArticle() {
   if (closePending) return;
   closePending = true;
   const dialog = document.querySelector<HTMLDialogElement>('.reading-overlay--enhanced');
+  dialog?.classList.add('reading-overlay--controls-closing');
   if (dialog && !(await returnReadingToTop(dialog))) {
+    dialog.classList.remove('reading-overlay--controls-closing');
     closePending = false;
     return;
   }
@@ -385,6 +426,7 @@ document.addEventListener('astro:before-preparation', (event) => {
         dialog.classList.add('reading-overlay--closing');
         const reset = () => {
           dialog.classList.remove('reading-overlay--closing');
+          dialog.classList.remove('reading-overlay--controls-closing');
           closePending = false;
           restoreWriting = false;
         };

@@ -59,9 +59,19 @@
   animation: backdrop-exit var(--reading-exit-duration) ease both;
 }
 
+.reading-overlay--controls-closing .reading__mobile-controls,
+.reading-overlay--closing .reading__mobile-controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .reading-overlay--enhanced {
     scroll-behavior: smooth;
+  }
+
+  .reading-overlay--enhanced .reading__mobile-controls {
+    transition: opacity 300ms ease;
   }
 }
 

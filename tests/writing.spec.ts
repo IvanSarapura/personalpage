@@ -418,11 +418,38 @@ test('mobile contents tracks the current section and navigates between sections'
   await expect(summary).toContainText('A place for exchange');
   await summary.click();
   const menuBox = (await contents.locator('nav').boundingBox())!;
-  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(summaryBox.y);
+  expect(Math.abs(menuBox.y + menuBox.height - summaryBox.y)).toBeLessThanOrEqual(1);
   await contents.getByRole('link', { name: 'Designing for connection' }).click();
   await expect(contents).not.toHaveAttribute('open', '');
   await expect(summary).toContainText('Designing for connection');
   await expect(page).toHaveURL(/#designing-for-connection$/);
+});
+
+test('mobile controls animate their arrow and fade when closing the article', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/writing/the-culture-of-technology-events/');
+  const overlay = page.locator('.reading-overlay');
+  await page.locator('.reading').evaluate(async (element) => {
+    await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
+  });
+  const summary = page.locator('.reading__mobile-toc summary');
+  const arrow = summary.locator('svg');
+  await expect(arrow).toHaveCSS('transition-duration', '0.2s');
+  await summary.click();
+  await expect
+    .poll(() => arrow.evaluate((element) => new DOMMatrix(getComputedStyle(element).transform).a))
+    .toBeLessThan(0);
+  await page.locator('.reading__mobile-back').click();
+  await expect(overlay).toHaveClass(/reading-overlay--controls-closing/);
+  await expect
+    .poll(() =>
+      page
+        .locator('.reading__mobile-controls')
+        .evaluate((element) => Number(getComputedStyle(element).opacity)),
+    )
+    .toBeLessThan(1);
+  await expect(page).toHaveURL(/\/writing\/?$/);
 });
 
 test('mobile navigation hides while scrolling down and returns while scrolling up', async ({
@@ -440,9 +467,7 @@ test('mobile navigation hides while scrolling down and returns while scrolling u
   await expect.poll(async () => (await header.boundingBox())!.y).toBe(originalTop);
 });
 
-test('overflowing mobile section text loops in one direction and can be paused', async ({
-  page,
-}) => {
+test('overflowing mobile section text loops in one direction', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/writing/the-culture-of-technology-events/');
@@ -463,10 +488,14 @@ test('overflowing mobile section text loops in one direction and can be paused',
   });
   expect(positions.end).toBeLessThan(positions.start);
   await contents.locator('summary').click();
-  await contents.getByRole('button', { name: 'Pause scrolling text' }).click();
-  await expect(contents).toHaveAttribute('data-scroll-paused', '');
+  await expect(track).toHaveCSS('animation-play-state', 'running');
+  const menu = contents.locator('nav');
+  await expect
+    .poll(() => menu.evaluate((element) => element.getAnimations().length))
+    .toBeGreaterThan(0);
   await contents.locator('summary').click();
-  await expect(track).toHaveCSS('animation-play-state', 'paused');
+  await expect(contents).toHaveAttribute('data-closing', '');
+  await expect(contents).not.toHaveAttribute('open', '');
 });
 
 test('mouse wheel scrolling is smoothed without intercepting reduced motion or trackpad deltas', async ({

@@ -75,9 +75,6 @@ const formattedDate = date
                   </li>
                 ))}
               </ul>
-              <button class="reading__pause-scroll" type="button" hidden>
-                {entry.data.lang === 'es' ? 'Pausar texto' : 'Pause scrolling text'}
-              </button>
             </nav>
           </details>
         )}
@@ -342,7 +339,7 @@ const formattedDate = date
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      width: 10.9rem;
+      width: 13rem;
       max-width: calc(100% - 2rem);
       transform: translateX(-50%);
     }
@@ -377,6 +374,16 @@ const formattedDate = date
       display: none;
     }
 
+    .reading__mobile-toc[open] {
+      filter: drop-shadow(0 0.5rem 1rem rgb(0 0 0 / 0.15));
+    }
+
+    .reading__mobile-toc[open] summary {
+      border-top-color: transparent;
+      border-radius: 0 0 0.35rem 0.35rem;
+      box-shadow: none;
+    }
+
     .reading__current-section {
       min-width: 0;
       overflow: hidden;
@@ -407,11 +414,6 @@ const formattedDate = date
       .reading__current-section.is-overflowing .reading__section-copy {
         display: inline-block;
       }
-
-      .reading__mobile-toc[open] .reading__section-track,
-      .reading__mobile-toc[data-scroll-paused] .reading__section-track {
-        animation-play-state: paused;
-      }
     }
 
     .reading__mobile-toc summary svg {
@@ -420,20 +422,30 @@ const formattedDate = date
       height: 1.125rem;
     }
 
+    @media (prefers-reduced-motion: no-preference) {
+      .reading__mobile-toc summary svg {
+        transition: transform 200ms ease;
+      }
+    }
+
     .reading__mobile-toc[open] summary svg {
       transform: rotate(180deg);
     }
 
+    .reading__mobile-toc[data-closing] summary svg {
+      transform: rotate(0);
+    }
+
     .reading__mobile-toc nav {
       position: absolute;
-      inset: auto 0 calc(100% + 0.5rem);
+      inset: auto 0 calc(100% - 1px);
       max-height: min(50dvh, 20rem);
       overflow-y: auto;
+      transform-origin: bottom center;
       padding: 0.5rem;
       border: 1px solid var(--border);
-      border-radius: 0.35rem;
+      border-radius: 0.35rem 0.35rem 0 0;
       background: var(--surface);
-      box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.15);
     }
 
     .reading__mobile-toc ul {
@@ -460,21 +472,6 @@ const formattedDate = date
 
     .reading__mobile-toc a[aria-current='location'] {
       font-weight: 600;
-    }
-
-    .reading__pause-scroll:not([hidden]) {
-      display: block;
-      width: 100%;
-      margin-top: 0.4rem;
-      padding: 0.65rem 0.5rem;
-      border: 0;
-      border-top: 1px solid var(--border);
-      background: transparent;
-      color: var(--color-muted);
-      font: inherit;
-      font-size: 0.8rem;
-      text-align: start;
-      cursor: pointer;
     }
 
     .reading__back {
