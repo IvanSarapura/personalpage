@@ -6,6 +6,7 @@ let originArticle: string | undefined;
 let closePending = false;
 let restoreWriting = false;
 let opener: HTMLElement | null = null;
+let openingFolder: HTMLInputElement | null = null;
 const isIndex = (path: string) => path.replace(/\/$/, '') === '/writing';
 const isArticle = (path: string) => /^\/writing\/.+/.test(path.replace(/\/$/, ''));
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -109,31 +110,58 @@ function smoothArticleWheel(dialog: HTMLDialogElement) {
 }
 
 function mountWriting() {
-  const toggle = document.querySelector<HTMLInputElement>('.writing__toggle');
-  const link = document.querySelector<HTMLAnchorElement>('.writing__link');
-  const stack = document.querySelector<HTMLElement>('.writing__stack');
-  if (!toggle || !link || !stack) return;
-  stack.classList.add('writing__stack--enhanced');
-  if (isIndex(location.pathname)) toggle.checked = false;
-  if (mounted.has(toggle)) return;
-  mounted.add(toggle);
-  let pending = false;
-  toggle.addEventListener('change', async () => {
-    if (!toggle.checked || pending || !isIndex(location.pathname)) return;
-    pending = true;
-    opener = toggle;
-    if (!reducedMotion()) {
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      );
-      const animations = stack.getAnimations({ subtree: true });
-      await Promise.race([
-        Promise.allSettled(animations.map((animation) => animation.finished)),
-        new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
-      ]);
-    }
-    pending = false;
-    if (toggle.isConnected && toggle.checked && isIndex(location.pathname)) link.click();
+  const grid = document.querySelector<HTMLElement>('.writing__grid');
+  if (grid && !mounted.has(grid)) {
+    mounted.add(grid);
+    const updateRows = () => {
+      const cells = [...grid.querySelectorAll<HTMLElement>(':scope > .writing__cell')];
+      const positions = cells.map((cell) => cell.getBoundingClientRect().top);
+      const lastRow = positions.reduce((lowest, top) => Math.max(lowest, top), -Infinity);
+      cells.forEach((cell, index) => {
+        cell.classList.toggle('writing__cell--has-below', positions[index] < lastRow - 1);
+      });
+    };
+    updateRows();
+    const observer = new ResizeObserver(updateRows);
+    observer.observe(grid);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        observer.disconnect();
+        mounted.delete(grid);
+      },
+      { once: true },
+    );
+  }
+  document.querySelectorAll<HTMLElement>('.writing__stack').forEach((stack) => {
+    const toggle = stack.querySelector<HTMLInputElement>('.writing__toggle');
+    const link = stack.querySelector<HTMLAnchorElement>('.writing__link');
+    if (!toggle || !link) return;
+    stack.classList.add('writing__stack--enhanced');
+    if (isIndex(location.pathname)) toggle.checked = false;
+    if (mounted.has(toggle)) return;
+    mounted.add(toggle);
+    toggle.addEventListener('change', async () => {
+      if (!toggle.checked || !isIndex(location.pathname)) return;
+      if (openingFolder) {
+        if (openingFolder !== toggle) toggle.checked = false;
+        return;
+      }
+      openingFolder = toggle;
+      opener = toggle;
+      if (!reducedMotion()) {
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+        const animations = stack.getAnimations({ subtree: true });
+        await Promise.race([
+          Promise.allSettled(animations.map((animation) => animation.finished)),
+          new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
+        ]);
+      }
+      openingFolder = null;
+      if (toggle.isConnected && toggle.checked && isIndex(location.pathname)) link.click();
+    });
   });
 }
 
@@ -416,7 +444,8 @@ document.addEventListener('astro:before-preparation', (event) => {
   if (isIndex(from) && isArticle(to)) {
     writingScroll = window.scrollY;
     originArticle = to;
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : opener;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest('.writing__stack')) opener = active;
   }
   if (isArticle(from) && isArticle(to) && from !== to) originArticle = undefined;
   if (isArticle(from) && isIndex(to)) {
@@ -471,7 +500,12 @@ document.addEventListener('astro:page-load', () => {
     restoreWriting = false;
     const target = opener?.isConnected
       ? opener
-      : document.querySelector<HTMLElement>('.writing__toggle');
+      : [...document.querySelectorAll<HTMLElement>('.writing__stack')]
+          .find(
+            (stack) =>
+              stack.querySelector<HTMLAnchorElement>('.writing__link')?.pathname === originArticle,
+          )
+          ?.querySelector<HTMLElement>('.writing__toggle');
     target?.focus({ preventScroll: true });
   }
 });

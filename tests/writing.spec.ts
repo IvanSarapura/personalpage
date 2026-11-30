@@ -1,16 +1,122 @@
 import { expect, test } from '@playwright/test';
 
+test('writing folders form a responsive grid and open their own articles', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/writing/');
+  const first = page.locator('.writing__stack[data-writing-id="the-culture-of-technology-events"]');
+  const second = page.locator('.writing__stack[data-writing-id="the-art-of-building-in-public"]');
+  const firstBox = (await first.boundingBox())!;
+  const secondBox = (await second.boundingBox())!;
+  expect(secondBox.x).toBeGreaterThan(firstBox.x + firstBox.width);
+  expect(secondBox.y).toBeCloseTo(firstBox.y, 0);
+  await expect(first.locator('.writing__number')).toHaveText('01');
+  await expect(second.locator('.writing__number')).toHaveText('02');
+
+  const secondToggle = second.getByRole('checkbox', {
+    name: 'Abrir vista previa de The Art of Building in Public',
+  });
+  await secondToggle.check();
+  await expect(page).toHaveURL(/\/writing\/the-art-of-building-in-public\/?$/);
+  await expect(
+    page.getByRole('heading', { name: 'The Art of Building in Public', level: 1 }),
+  ).toBeVisible();
+  await page.locator('.reading__back').click();
+  await expect(page).toHaveURL(/\/writing\/?$/);
+  await expect(secondToggle).toBeFocused();
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  const mobileFirst = (await first.boundingBox())!;
+  const mobileSecond = (await second.boundingBox())!;
+  expect(mobileSecond.y).toBeGreaterThan(mobileFirst.y + mobileFirst.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await secondToggle.check();
+  await expect(page).toHaveURL(/\/writing\/the-art-of-building-in-public\/?$/);
+  await expect(
+    page.getByRole('heading', { name: 'The Art of Building in Public', level: 1 }),
+  ).toBeVisible();
+});
+
+test('the second folder opens with its own animation', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/writing/');
+  const first = page.locator('.writing__stack[data-writing-id="the-culture-of-technology-events"]');
+  const second = page.locator('.writing__stack[data-writing-id="the-art-of-building-in-public"]');
+  await second
+    .getByRole('checkbox', { name: 'Abrir vista previa de The Art of Building in Public' })
+    .check();
+  await expect(first.locator('.writing__toggle')).not.toBeChecked();
+  await expect(second.locator('.writing__toggle')).toBeChecked();
+  await expect(page).toHaveURL(/\/writing\/the-art-of-building-in-public\/?$/);
+});
+
+test('folder previews stay separate on desktop and during mobile exit', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/writing/');
+  const first = page.locator('.writing__stack').first();
+  const second = page.locator('.writing__stack').nth(1);
+  await expect(first.locator('..')).not.toHaveClass(/writing__cell--has-below/);
+  await first.hover();
+  const firstBox = (await first.boundingBox())!;
+  await page.mouse.move(firstBox.x + firstBox.width + 10, firstBox.y + firstBox.height / 2);
+  await expect
+    .poll(async () => {
+      const sheet = (await first.locator('.writing__sheet').boundingBox())!;
+      const neighbor = (await second.boundingBox())!;
+      return neighbor.x - (sheet.x + sheet.width);
+    })
+    .toBeGreaterThan(16);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(first.locator('..')).toHaveClass(/writing__cell--has-below/);
+  await first
+    .getByRole('checkbox', { name: 'Abrir vista previa de The Culture of Technology Events' })
+    .check();
+  const collision = await first.locator('.writing__sheet').evaluate(async (sheet) => {
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const animations = sheet.getAnimations();
+    animations.forEach((animation) => animation.pause());
+    const neighbor = document.querySelectorAll<HTMLElement>('.writing__stack')[1];
+    let visibleOverlap = false;
+    for (let time = 0; time <= 650; time += 20) {
+      animations.forEach((animation) => {
+        animation.currentTime = time;
+      });
+      const a = sheet.getBoundingClientRect();
+      const b = neighbor.getBoundingClientRect();
+      if (
+        Number(getComputedStyle(sheet).opacity) > 0.02 &&
+        a.right > b.left &&
+        a.left < b.right &&
+        a.bottom > b.top &&
+        a.top < b.bottom
+      ) {
+        visibleOverlap = true;
+      }
+    }
+    animations.forEach((animation) => animation.play());
+    return visibleOverlap;
+  });
+  expect(collision).toBe(false);
+  await expect(page).toHaveURL(/\/writing\/the-culture-of-technology-events\/?$/);
+});
+
 test('paper colors follow the selected theme and system preference', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/writing/');
-  const sheet = page.locator('.writing__sheet');
+  const sheet = page.locator('.writing__sheet').first();
   await expect(sheet).toHaveCSS('background-color', 'rgb(64, 64, 64)');
   await page.locator('html').evaluate((root) => root.setAttribute('data-theme', 'light'));
   await expect(sheet).toHaveCSS('background-color', 'rgb(232, 231, 226)');
   await page.emulateMedia({ colorScheme: 'light' });
   await page.locator('html').evaluate((root) => root.setAttribute('data-theme', 'dark'));
   await expect(sheet).toHaveCSS('background-color', 'rgb(64, 64, 64)');
-  await expect(page.locator('.writing__document')).toHaveCSS('color', 'rgb(226, 226, 226)');
+  await expect(page.locator('.writing__document').first()).toHaveCSS('color', 'rgb(226, 226, 226)');
 });
 
 test('reading surfaces follow the selected theme', async ({ page }) => {
@@ -27,9 +133,9 @@ test('reading surfaces follow the selected theme', async ({ page }) => {
 
 test('hover reveals the sheet and leaving restores the folder', async ({ page }) => {
   await page.goto('/writing/');
-  const sheet = page.locator('.writing__sheet');
-  const cover = page.locator('.writing__folder--front');
-  const stack = page.locator('.writing__stack');
+  const sheet = page.locator('.writing__sheet').first();
+  const cover = page.locator('.writing__folder--front').first();
+  const stack = page.locator('.writing__stack').first();
   const position = () => sheet.evaluate((element) => element.getBoundingClientRect().x);
   await page.mouse.move(0, 0);
   const initial = await position();
@@ -59,15 +165,16 @@ test('hovering the exposed sheet opens the folder further', async ({ browser }) 
   });
   const page = await context.newPage();
   await page.goto('/writing/');
-  const cover = page.locator('.writing__folder--front');
-  const sheet = page.locator('.writing__sheet');
-  const stack = page.locator('.writing__stack');
+  const cover = page.locator('.writing__folder--front').first();
+  const sheet = page.locator('.writing__sheet').first();
+  const stack = page.locator('.writing__stack').first();
   await stack.hover();
   const position = () => sheet.evaluate((element) => element.getBoundingClientRect().x);
   const firstPosition = await position();
   const shadowOpacity = () =>
     page
       .locator('.writing__sheet-shadow')
+      .first()
       .evaluate((element) => getComputedStyle(element, '::after').opacity);
   await expect.poll(shadowOpacity).toBe('0.8');
   const firstTop = await sheet.evaluate((element) => element.getBoundingClientRect().top);
@@ -88,7 +195,9 @@ test('hovering the exposed sheet opens the folder further', async ({ browser }) 
   const previewAngle = await cover.evaluate(
     (element) => new DOMMatrix(getComputedStyle(element).transform).m13,
   );
-  await page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' }).check();
+  await page
+    .getByRole('checkbox', { name: 'Abrir vista previa de The Culture of Technology Events' })
+    .check();
   await expect
     .poll(() => cover.evaluate((element) => new DOMMatrix(getComputedStyle(element).transform).m13))
     .toBeGreaterThan(previewAngle);
@@ -99,10 +208,12 @@ test('keyboard opens the article without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, reducedMotion: 'reduce' });
   const page = await context.newPage();
   await page.goto('/writing/');
-  const toggle = page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' });
-  const sheet = page.locator('.writing__sheet');
+  const toggle = page.getByRole('checkbox', {
+    name: 'Abrir vista previa de The Culture of Technology Events',
+  });
+  const sheet = page.locator('.writing__sheet').first();
   await toggle.focus();
-  await expect(page.locator('.writing__folder--front')).toHaveCSS('outline-style', 'solid');
+  await expect(page.locator('.writing__folder--front').first()).toHaveCSS('outline-style', 'solid');
   await expect(sheet).toHaveCSS('transition-duration', '0s');
   await page.keyboard.press('Space');
   await expect(toggle).toBeChecked();
@@ -129,22 +240,29 @@ test('the folder opens wider on mobile and desktop', async ({ browser }) => {
     });
     const page = await context.newPage();
     await page.goto('/writing/');
-    await page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' }).check();
+    await page
+      .getByRole('checkbox', { name: 'Abrir vista previa de The Culture of Technology Events' })
+      .check();
     const angle = await page
       .locator('.writing__folder--front')
+      .first()
       .evaluate((element) => new DOMMatrix(getComputedStyle(element).transform).m13);
     expect(angle).toBeGreaterThan(minimumAngle);
-    const projection = await page.locator('.writing__folder--front').evaluate((element) => {
-      const matrix = new DOMMatrix(getComputedStyle(element).transform);
-      const rightEdge = matrix.transformPoint(
-        new DOMPoint((element as HTMLElement).offsetWidth, 0),
-      );
-      return 1 / rightEdge.w;
-    });
+    const projection = await page
+      .locator('.writing__folder--front')
+      .first()
+      .evaluate((element) => {
+        const matrix = new DOMMatrix(getComputedStyle(element).transform);
+        const rightEdge = matrix.transformPoint(
+          new DOMPoint((element as HTMLElement).offsetWidth, 0),
+        );
+        return 1 / rightEdge.w;
+      });
     expect(projection).toBeGreaterThan(1.08);
     expect(projection).toBeLessThan(1.4);
     const lighting = await page
       .locator('.writing__folder--front')
+      .first()
       .evaluate((element) => Number(getComputedStyle(element, '::after').opacity));
     expect(lighting).toBeGreaterThan(0);
     await context.close();
@@ -153,7 +271,9 @@ test('the folder opens wider on mobile and desktop', async ({ browser }) => {
 
 test('click opens the folder before navigating to the article', async ({ page }) => {
   await page.goto('/writing/');
-  const toggle = page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' });
+  const toggle = page.getByRole('checkbox', {
+    name: 'Abrir vista previa de The Culture of Technology Events',
+  });
   await toggle.click();
   await expect(toggle).toBeChecked();
   await expect(page).toHaveURL(/\/writing\/the-culture-of-technology-events\/?$/);
@@ -163,7 +283,7 @@ test('clicking the exposed sheet opens the article', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/writing/');
-  const stack = page.locator('.writing__stack');
+  const stack = page.locator('.writing__stack').first();
   await stack.hover();
   const box = await stack.boundingBox();
   if (!box) throw new Error('Folder is not visible');
@@ -176,14 +296,16 @@ test('the sheet leaves from its current position in a downward curve', async ({ 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/writing/');
-  const toggle = page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' });
+  const toggle = page.getByRole('checkbox', {
+    name: 'Abrir vista previa de The Culture of Technology Events',
+  });
   await toggle.hover();
-  const sheet = page.locator('.writing__sheet');
+  const sheet = page.locator('.writing__sheet').first();
   await sheet.evaluate(async (element) => {
     await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
   });
   const start = (await sheet.boundingBox())!;
-  const shadow = page.locator('.writing__sheet-shadow');
+  const shadow = page.locator('.writing__sheet-shadow').first();
   const shadowTop = (await shadow.boundingBox())!.y;
   await toggle.click();
   await expect.poll(async () => (await sheet.boundingBox())!.x).toBeGreaterThan(start.x + 2);
@@ -208,7 +330,9 @@ test('opening the folder animates the reading surface upwards', async ({ page })
     });
   });
   await page.goto('/writing/');
-  await page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' }).check();
+  await page
+    .getByRole('checkbox', { name: 'Abrir vista previa de The Culture of Technology Events' })
+    .check();
   await expect(page).toHaveURL(/\/writing\/the-culture-of-technology-events\/?$/);
   await expect(page.locator('html')).toHaveAttribute('data-reading-entered', 'true');
   expect(Number(await page.locator('html').getAttribute('data-reading-start-y'))).toBeGreaterThan(
@@ -231,7 +355,9 @@ test('touch opens the article after the folder animation without horizontal over
   const page = await context.newPage();
   await page.goto('/writing/');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' }).tap();
+  await page
+    .getByRole('checkbox', { name: 'Abrir vista previa de The Culture of Technology Events' })
+    .tap();
   await expect(page).toHaveURL(/\/writing\/the-culture-of-technology-events\/?$/);
   await expect(
     page.getByRole('heading', { name: 'The Culture of Technology Events', level: 1 }),
@@ -269,7 +395,9 @@ test('Writing navigation stays current for the article and client-side return', 
   await page.locator('.reading__back').click();
   await expect(page).toHaveURL(/\/writing\/?$/);
   await expect(desktopWriting).toHaveAttribute('aria-current', 'page');
-  await page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' }).check();
+  await page
+    .getByRole('checkbox', { name: 'Abrir vista previa de The Culture of Technology Events' })
+    .check();
   await expect(page).toHaveURL(/\/writing\/the-culture-of-technology-events\/?$/);
   await expect(desktopWriting).toHaveAttribute('aria-current', 'page');
   await expect(mobileWriting).toHaveAttribute('aria-current', 'page');
@@ -284,7 +412,9 @@ test('opening and closing the reading surface preserves the Writing context', as
   await page.locator('.writing').evaluate((element) => {
     element.style.minHeight = '200vh';
   });
-  const toggle = page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' });
+  const toggle = page.getByRole('checkbox', {
+    name: 'Abrir vista previa de The Culture of Technology Events',
+  });
   await toggle.focus();
   await page.evaluate(() => window.scrollTo(0, 180));
   const previousScroll = await page.evaluate(() => window.scrollY);
@@ -316,7 +446,9 @@ test('opening and closing the reading surface preserves the Writing context', as
 test('browser history restores the reading surface and Writing', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/writing/');
-  await page.getByRole('checkbox', { name: 'Abrir vista previa del artículo' }).check();
+  await page
+    .getByRole('checkbox', { name: 'Abrir vista previa de The Culture of Technology Events' })
+    .check();
   await expect(page.locator('dialog.reading-overlay')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/writing\/?$/);
