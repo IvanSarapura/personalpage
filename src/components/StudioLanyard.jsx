@@ -216,7 +216,11 @@ function Band() {
     path.points[1].copy(smooth[1]);
     path.points[2].copy(smooth[0]);
     path.points[3].copy(anchor.current.translation());
-    ribbon.current.geometry.setPoints(path.getPoints(32));
+    const ribbonPoints = path.getPoints(32);
+    // Keep the short section at the hook straight as the flexible ribbon bends.
+    ribbonPoints[1].lerpVectors(ribbonPoints[0], ribbonPoints[3], 1 / 3);
+    ribbonPoints[2].lerpVectors(ribbonPoints[0], ribbonPoints[3], 2 / 3);
+    ribbon.current.geometry.setPoints(ribbonPoints);
     angular.copy(badge.current.angvel());
     rotation.copy(badge.current.rotation());
     badge.current.setAngvel({ x: angular.x, y: angular.y - rotation.y * 0.25, z: angular.z });
@@ -281,7 +285,7 @@ function Band() {
         <meshLineGeometry />
         <meshLineMaterial
           color="white"
-          depthTest={false}
+          depthTest
           resolution={[width, height]}
           useMap
           map={texture}
