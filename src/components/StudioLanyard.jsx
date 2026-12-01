@@ -17,6 +17,14 @@ const assetBase = import.meta.env.BASE_URL + 'studio/';
 const modelUrl = assetBase + 'tag.glb';
 const textureUrl = assetBase + 'band.jpg';
 
+function stabilizeRibbonEndpoints(shader) {
+  // MeshLine duplicates endpoint coordinates in its geometry. Comparing those
+  // coordinates avoids precision-dependent equality checks after projection.
+  shader.vertexShader = shader.vertexShader
+    .replace('nextP == currentP', 'all(equal(next, position))')
+    .replace('prevP == currentP', 'all(equal(previous, position))');
+}
+
 class SceneError extends Component {
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -286,6 +294,7 @@ function Band() {
         <meshLineMaterial
           color="white"
           depthTest
+          onBeforeCompile={stabilizeRibbonEndpoints}
           resolution={[width, height]}
           useMap
           map={texture}

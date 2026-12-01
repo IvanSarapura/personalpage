@@ -30,3 +30,27 @@ test('Studio displays a fallback when WebGL cannot be created', async ({ page })
     },
   );
 });
+
+test('the ribbon shader detects its endpoints before projection', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = WebGL2RenderingContext.prototype.shaderSource;
+    WebGL2RenderingContext.prototype.shaderSource = function (
+      this: WebGL2RenderingContext,
+      shader,
+      source,
+    ) {
+      if (source.includes('all(equal(previous, position))')) {
+        document.documentElement.dataset.ribbonEndpointShader = 'stable';
+      }
+      return original.call(this, shader, source);
+    };
+  });
+  await page.goto('/studio/');
+  const supportsWebGL = await page.evaluate(() =>
+    Boolean(document.createElement('canvas').getContext('webgl2')),
+  );
+  test.skip(!supportsWebGL, 'WebGL 2 is not available in this browser');
+  await expect(page.locator('html')).toHaveAttribute('data-ribbon-endpoint-shader', 'stable', {
+    timeout: 30_000,
+  });
+});
