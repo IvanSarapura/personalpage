@@ -18,6 +18,16 @@ El fork de referencia declara MeshLine `3.2.0`; el proyecto usa `3.3.1`. La vers
 
 La prueba `the ribbon shader detects its endpoints before projection` en `tests/studio.spec.ts` comprueba que el shader modificado llega a WebGL. Se verificó en Chromium, pero se **omite si WebGL 2 no está disponible**. La prueba detecta que se aplica el ajuste; por sí sola no demuestra que desaparezca todo titileo ni sustituye la revisión visual.
 
+## Capas de la cinta
+
+La cinta visible de Studio tiene dos geometrías MeshLine que comparten textura y siguen los mismos puntos de la simulación física. Los primeros puntos se alinean para mantener recto el tramo cercano al gancho. La capa frontal se desplaza `0.4` unidades en el eje Z y la posterior se sitúa `0.8` unidades detrás de ella; ambas usan prueba de profundidad y el ajuste de shader descrito arriba.
+
+Una cámara en perspectiva proyecta más pequeño lo que está más lejos. Para que la capa posterior coincida visualmente con la frontal, cada punto se desplaza sobre el mismo rayo desde la cámara y su ancho se ajusta según la diferencia de distancia. Los puntos y anchos posteriores se reutilizan entre fotogramas. La separación mantiene al gancho entre las capas en algunos ángulos, pero no equivale a una cinta con espesor físico real ni garantiza que lo cubra en todas las posiciones.
+
+Esta compensación depende de la cámara actual: perspectiva, eje de visión alineado con Z y puntos expresados en el mismo espacio que su posición. Antes de cambiar la orientación, el tipo o la posición jerárquica de la cámara, o de modificar la cantidad de puntos de la curva, revisar el cálculo, los 33 puntos y el callback de ancho. Si un punto pudiera alcanzar o sobrepasar la posición Z de la cámara, también habría que gestionar ese caso para evitar una división inválida.
+
+Tras modificar la geometría, la cámara, MeshLine o los materiales, comprobar en reposo y durante arrastre, giro y liberación que ambas capas conserven el mismo contorno y longitud aparente, que el gancho no parpadee y que no aparezcan bordes duplicados. Revisar escritorio y móvil, y distintos ángulos; las pruebas actuales del shader no verifican automáticamente esta alineación visual. La comparación realizada para este ajuste incluyó un arrastre en Chromium, no una prueba exhaustiva en dispositivos reales.
+
 ## Al actualizar o añadir una escena
 
 1. Revisar los requisitos de compatibilidad de las bibliotecas y actualizar el lockfile de forma deliberada. Mantener las modificaciones a shaders de terceros localizadas y documentadas.
