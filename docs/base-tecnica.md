@@ -26,3 +26,5 @@ Las herramientas de Next.js, React, Storybook, formularios, cobertura obligatori
 ## Próximas decisiones
 
 Definir identidad, contenido, idiomas, rutas, dominio y objetivos de rendimiento. Luego implementar diseño y metadatos, escoger colecciones e internacionalización, y añadir pruebas para las funcionalidades construidas. Un formulario requiere evaluar validación, protección contra abuso y proveedor.
+
+Para cambios en escenas 3D, consultar [compatibilidad y pruebas de Three.js](threejs-compatibilidad.md).
