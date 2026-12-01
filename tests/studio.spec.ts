@@ -54,3 +54,26 @@ test('the ribbon shader detects its endpoints before projection', async ({ page 
     timeout: 30_000,
   });
 });
+
+test('the badge flips on click and remains on the same side after a drag', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/studio/');
+  const supportsWebGL = await page.evaluate(() =>
+    Boolean(document.createElement('canvas').getContext('webgl2')),
+  );
+  test.skip(!supportsWebGL, 'WebGL 2 is not available in this browser');
+  const flip = page.locator('.lanyard-flip');
+  await expect(flip).toHaveText('Ver reverso de la credencial', { timeout: 30_000 });
+  await page.waitForTimeout(5000);
+  await page.mouse.click(720, 500);
+  await expect(flip).toHaveText('Ver frente de la credencial');
+  await page.waitForTimeout(2500);
+  await page.mouse.move(720, 500);
+  await page.mouse.down();
+  await page.mouse.move(810, 500, { steps: 10 });
+  await page.mouse.up();
+  await expect(flip).toHaveText('Ver frente de la credencial');
+  await flip.focus();
+  await page.keyboard.press('Enter');
+  await expect(flip).toHaveText('Ver reverso de la credencial');
+});
