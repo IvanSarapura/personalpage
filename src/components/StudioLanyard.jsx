@@ -164,17 +164,21 @@ function Band() {
   const third = useRef(null);
   const badge = useRef(null);
   const ribbon = useRef(null);
+  const backRibbon = useRef(null);
   const [grabOffset, setGrabOffset] = useState(null);
   const [isHovered, setHovered] = useState(false);
-  const [{ path, target, direction, angular, rotation, smooth }] = useState(() => ({
+  const [{ path, target, direction, angular, rotation, smooth, backPoints }] = useState(() => ({
     path: new THREE.CatmullRomCurve3(Array.from({ length: 4 }, () => new THREE.Vector3())),
     target: new THREE.Vector3(),
     direction: new THREE.Vector3(),
     angular: new THREE.Vector3(),
     rotation: new THREE.Vector3(),
     smooth: [new THREE.Vector3(), new THREE.Vector3()],
+    backPoints: Array.from({ length: 33 }, () => new THREE.Vector3()),
   }));
   const initialized = useRef(false);
+  const [backWidths] = useState(() => new Float32Array(33));
+  const [backWidth] = useState(() => (position) => backWidths[Math.round(position * 32)]);
   const { nodes, materials } = useGLTF(modelUrl);
   const texture = useTexture(textureUrl);
   const { width, height } = useThree((state) => state.size);
@@ -201,7 +205,8 @@ function Band() {
       !second.current ||
       !third.current ||
       !badge.current ||
-      !ribbon.current
+      !ribbon.current ||
+      !backRibbon.current
     )
       return;
     if (grabOffset) {
@@ -228,7 +233,18 @@ function Band() {
     // Keep the short section at the hook straight as the flexible ribbon bends.
     ribbonPoints[1].lerpVectors(ribbonPoints[0], ribbonPoints[3], 1 / 3);
     ribbonPoints[2].lerpVectors(ribbonPoints[0], ribbonPoints[3], 2 / 3);
+    ribbonPoints.forEach((point) => {
+      point.z += 0.4;
+    });
     ribbon.current.geometry.setPoints(ribbonPoints);
+    // Project both layers onto the same camera rays while retaining their depth separation.
+    backPoints.forEach((point, index) => {
+      const front = ribbonPoints[index];
+      const scale = (camera.position.z - front.z + 0.8) / (camera.position.z - front.z);
+      point.copy(front).sub(camera.position).multiplyScalar(scale).add(camera.position);
+      backWidths[index] = scale;
+    });
+    backRibbon.current.geometry.setPoints(backPoints, backWidth);
     angular.copy(badge.current.angvel());
     rotation.copy(badge.current.rotation());
     badge.current.setAngvel({ x: angular.x, y: angular.y - rotation.y * 0.25, z: angular.z });
@@ -290,6 +306,19 @@ function Band() {
         </RigidBody>
       </group>
       <mesh ref={ribbon}>
+        <meshLineGeometry />
+        <meshLineMaterial
+          color="white"
+          depthTest
+          onBeforeCompile={stabilizeRibbonEndpoints}
+          resolution={[width, height]}
+          useMap
+          map={texture}
+          repeat={[-3, 1]}
+          lineWidth={1}
+        />
+      </mesh>
+      <mesh ref={backRibbon}>
         <meshLineGeometry />
         <meshLineMaterial
           color="white"
