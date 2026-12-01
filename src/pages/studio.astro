@@ -35,4 +35,20 @@ import StudioLanyard from '../components/StudioLanyard.jsx';
     padding: 1rem;
     text-align: center;
   }
+  .lanyard :global(.lanyard-flip) {
+    position: fixed;
+    left: 50%;
+    bottom: 1.5rem;
+    transform: translateX(-50%);
+    z-index: 1;
+  }
+  .lanyard :global(.lanyard-flip:not(:focus-visible)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 </style>

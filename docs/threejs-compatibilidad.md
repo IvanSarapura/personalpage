@@ -14,6 +14,8 @@ Studio usa Three.js con React Three Fiber, Drei, Rapier y MeshLine. La escena se
 
 Studio usa `public/studio/MyVercelLanyard.glb` y conserva la jerarquía y los materiales del archivo. La posición del nodo `Strap_Anchor`, transformada a las coordenadas del cuerpo físico, determina la unión con la cinta. El modelo usa `EXT_texture_webp`; comprobar compatibilidad y carga de texturas en los navegadores objetivo.
 
+El giro por clic actúa sobre el nodo `SM_Core.001` del GLB, cuyo nombre se normaliza al cargarlo con Three.js. Su jerarquía incluye la tarjeta y el gancho inferior; el aro superior y el anclaje permanecen fuera de esa rotación. El giro visual usa una oscilación amortiguada independiente del cuerpo Rapier, con posición inmediata si se solicita movimiento reducido. Al sustituir el GLB, verificar el nombre, pivote y orientación local del core, además de conservar las pruebas de clic, arrastre y teclado.
+
 La interacción toma como referencia la física del fork: cuerpos intermedios, tres uniones de cuerda y una unión esférica. La escena usa dos capas MeshLine alineadas para mejorar el extremo de la cinta. El material de `SM_Card` se adapta a los parámetros físicos de la versión anterior conservando la textura del nuevo GLB; las demás piezas conservan sus materiales. `tag.glb` e `id-transformed.glb` permanecen como recursos alternativos, pero no son el modelo cargado por Studio.
 
 El fork declara MeshLine `3.2.0`; el proyecto resuelve `3.3.1`. `stabilizeRibbonEndpoints` adapta el shader para detectar extremos antes de la proyección. La prueba de Studio verifica que el shader modificado llegue a WebGL, pero no demuestra por sí sola que no haya titileo. Como el reemplazo depende del código de MeshLine, revisar la prueba al actualizar la biblioteca.

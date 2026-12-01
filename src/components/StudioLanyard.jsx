@@ -65,6 +65,7 @@ export default function StudioLanyard() {
   const [reduced, setReduced] = useState(true);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [flipped, setFlipped] = useState(false);
 
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -96,10 +97,10 @@ export default function StudioLanyard() {
             <WatchContext onUnavailable={() => setFailed(true)} />
             <Suspense fallback={null}>
               {reduced ? (
-                <StaticBadge />
+                <StaticBadge flipped={flipped} onFlip={() => setFlipped((value) => !value)} />
               ) : (
-                <Physics interpolate gravity={[0, -40, 0]} timeStep={1 / 60}>
-                  <Band />
+                <Physics interpolate gravity={[0, -40, 0]} timeStep={1 / 60} updatePriority={-1}>
+                  <Band flipped={flipped} onFlip={() => setFlipped((value) => !value)} />
                 </Physics>
               )}
               <Environment blur={0.75}>
@@ -134,6 +135,13 @@ export default function StudioLanyard() {
               </Environment>
             </Suspense>
           </Canvas>
+          <button
+            type="button"
+            className="lanyard-flip"
+            onClick={() => setFlipped((value) => !value)}
+          >
+            {flipped ? 'Ver frente de la credencial' : 'Ver reverso de la credencial'}
+          </button>
         </SceneError>
       )}
     </div>
@@ -162,12 +170,54 @@ function WatchContext({ onUnavailable }) {
   return null;
 }
 
-function StaticBadge() {
-  const scene = useLanyardModel();
-  return <primitive object={scene} scale={modelScale} position={modelOffset} />;
+function CoreRotation({ scene, flipped, reduced = false }) {
+  const [{ core, base, turn, axis, motion }] = useState(() => {
+    const node = scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('SM_Core.001'));
+    if (!node) throw new Error('El modelo no contiene el pivote del gancho');
+    return {
+      core: node,
+      base: node.quaternion.clone(),
+      turn: new THREE.Quaternion(),
+      axis: new THREE.Vector3(0, 1, 0),
+      motion: { angle: 0, velocity: 0 },
+    };
+  });
+  useFrame((_, delta) => {
+    const target = flipped ? -Math.PI : 0;
+    if (reduced) {
+      motion.angle = target;
+      motion.velocity = 0;
+    } else {
+      let remaining = Math.min(delta, 0.05);
+      while (remaining > 0) {
+        const step = Math.min(remaining, 1 / 120);
+        motion.velocity += ((target - motion.angle) * 100 - motion.velocity * 13) * step;
+        motion.angle += motion.velocity * step;
+        remaining -= step;
+      }
+    }
+    core.quaternion.copy(turn.setFromAxisAngle(axis, motion.angle)).multiply(base);
+  });
+  return null;
 }
 
-function Band() {
+function StaticBadge({ flipped, onFlip }) {
+  const scene = useLanyardModel();
+  return (
+    <>
+      <CoreRotation scene={scene} flipped={flipped} reduced />
+      <group
+        onClick={(event) => {
+          if (event.object.name === 'SM_Card') onFlip();
+        }}
+      >
+        <primitive object={scene} scale={modelScale} position={modelOffset} />
+      </group>
+    </>
+  );
+}
+
+function Band({ flipped, onFlip }) {
   const anchor = useRef(null);
   const first = useRef(null);
   const second = useRef(null);
@@ -175,6 +225,7 @@ function Band() {
   const badge = useRef(null);
   const ribbon = useRef(null);
   const backRibbon = useRef(null);
+  const pointerStart = useRef(null);
   const [grabOffset, setGrabOffset] = useState(null);
   const [hovered, setHovered] = useState(false);
   const scene = useLanyardModel();
@@ -193,14 +244,17 @@ function Band() {
   const initialized = useRef(false);
   const [backWidths] = useState(() => new Float32Array(33));
   const [backWidth] = useState(() => (position) => backWidths[Math.round(position * 32)]);
+  const strapAnchor = useMemo(() => {
+    const node = scene.getObjectByName('Strap_Anchor');
+    if (!node) throw new Error('El modelo no contiene Strap_Anchor');
+    return node;
+  }, [scene]);
   const attachment = useMemo(() => {
-    const anchorNode = scene.getObjectByName('Strap_Anchor');
-    if (!anchorNode) throw new Error('El modelo no contiene Strap_Anchor');
     scene.updateWorldMatrix(true, true);
-    const point = scene.worldToLocal(anchorNode.getWorldPosition(new THREE.Vector3()));
+    const point = scene.worldToLocal(strapAnchor.getWorldPosition(new THREE.Vector3()));
     point.multiplyScalar(modelScale).add(new THREE.Vector3(...modelOffset));
     return point.toArray();
-  }, [scene]);
+  }, [scene, strapAnchor]);
 
   useRopeJoint(anchor, first, [[0, 0, 0], [0, 0, 0], 1]);
   useRopeJoint(first, second, [[0, 0, 0], [0, 0, 0], 1]);
@@ -241,7 +295,8 @@ function Band() {
       const distance = THREE.MathUtils.clamp(point.distanceTo(points[index]), 0.1, 1);
       point.lerp(points[index], Math.min(1, delta * (10 + distance * 40)));
     });
-    curve.points[0].copy(third.current.translation());
+    // Match the rendered, interpolated hook instead of the solver's joint position.
+    strapAnchor.getWorldPosition(curve.points[0]);
     curve.points[1].copy(smooth[1]);
     curve.points[2].copy(smooth[0]);
     curve.points[3].copy(anchor.current.translation());
@@ -297,15 +352,41 @@ function Band() {
           <group
             onPointerOver={() => setHovered(true)}
             onPointerOut={() => setHovered(false)}
-            onPointerUp={release}
-            onPointerCancel={release}
-            onLostPointerCapture={() => setGrabOffset(null)}
+            onPointerMove={(event) => {
+              const start = pointerStart.current;
+              if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 8)
+                start.moved = true;
+            }}
+            onPointerUp={(event) => {
+              const start = pointerStart.current;
+              pointerStart.current = null;
+              release(event);
+              if (
+                start &&
+                !start.moved &&
+                Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8
+              )
+                onFlip();
+            }}
+            onPointerCancel={(event) => {
+              pointerStart.current = null;
+              release(event);
+            }}
+            onLostPointerCapture={() => {
+              pointerStart.current = null;
+              setGrabOffset(null);
+            }}
             onPointerDown={(event) => {
               if (event.button !== 0) return;
+              pointerStart.current =
+                event.object.name === 'SM_Card'
+                  ? { x: event.clientX, y: event.clientY, moved: false }
+                  : null;
               event.target.setPointerCapture(event.pointerId);
               setGrabOffset(new THREE.Vector3().copy(event.point).sub(badge.current.translation()));
             }}
           >
+            <CoreRotation scene={scene} flipped={flipped} />
             <primitive object={scene} scale={modelScale} position={modelOffset} />
           </group>
         </RigidBody>
