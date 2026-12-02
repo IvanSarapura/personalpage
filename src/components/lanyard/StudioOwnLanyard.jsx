@@ -2,9 +2,16 @@ import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, useGLTF } from '@react-three/drei';
-import { CuboidCollider, Physics, RigidBody, useRapier } from '@react-three/rapier';
+import {
+  CuboidCollider,
+  Physics,
+  RigidBody,
+  useBeforePhysicsStep,
+  useRapier,
+} from '@react-three/rapier';
 import { createRibbonFromReference } from './ribbonGeometry.js';
 import { createLanyardPhysics } from './lanyardPhysics.js';
+import { createDragController } from './lanyardDrag.js';
 
 const modelUrl = `${import.meta.env.BASE_URL}lanyard/models/Lanyard_Reference.glb`;
 
@@ -93,8 +100,7 @@ function Badge({ flipped, onFlip, reduced }) {
       plane: new THREE.Plane(),
       target: new THREE.Vector3(),
       point: new THREE.Vector3(),
-      velocity: new THREE.Vector3(),
-      impulse: new THREE.Vector3(),
+      ray: new THREE.Raycaster(),
       cameraDirection: new THREE.Vector3(),
       turn: new THREE.Quaternion(),
       axis: new THREE.Vector3(0, 1, 0),
@@ -102,6 +108,7 @@ function Badge({ flipped, onFlip, reduced }) {
     }),
     [],
   );
+  const applyDrag = useMemo(() => createDragController(data.ribbon.restLength * 0.26), [data]);
   useEffect(() => {
     if (reduced) return undefined;
     data.model.updateWorldMatrix(true, true);
@@ -133,6 +140,11 @@ function Badge({ flipped, onFlip, reduced }) {
       canvas.style.cursor = '';
     };
   }, [canvas]);
+  useBeforePhysicsStep(() => {
+    if (drag.current && badge.current && !reduced) {
+      applyDrag(badge.current, drag.current.local, scratch.target, 1 / 60, drag.current.maxY);
+    }
+  });
   useFrame(({ camera, pointer }, delta) => {
     const targetAngle = flipped ? -Math.PI : 0;
     scratch.angle = reduced
@@ -143,24 +155,8 @@ function Badge({ flipped, onFlip, reduced }) {
       .multiply(data.coreRotation);
     if (!badge.current) return;
     if (drag.current && !reduced) {
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(pointer, camera);
-      if (ray.ray.intersectPlane(scratch.plane, scratch.target)) {
-        const body = badge.current;
-        scratch.point
-          .copy(drag.current.local)
-          .applyQuaternion(body.rotation())
-          .add(body.translation());
-        const v = body.velocityAtPoint(scratch.point);
-        scratch.velocity.set(v.x, v.y, v.z);
-        scratch.impulse
-          .copy(scratch.target)
-          .sub(scratch.point)
-          .multiplyScalar(25)
-          .addScaledVector(scratch.velocity, -5);
-        scratch.impulse.clampLength(0, 18).multiplyScalar(Math.min(delta, 1 / 30));
-        body.applyImpulseAtPoint(scratch.impulse, scratch.point, true);
-      }
+      scratch.ray.setFromCamera(pointer, camera);
+      scratch.ray.ray.intersectPlane(scratch.plane, scratch.target);
     }
     data.ribbon.root.updateWorldMatrix(true, false);
     if (chain.current) {
@@ -211,7 +207,14 @@ function Badge({ flipped, onFlip, reduced }) {
               .applyQuaternion(new THREE.Quaternion().copy(body.rotation()).invert());
             event.camera.getWorldDirection(scratch.cameraDirection);
             scratch.plane.setFromNormalAndCoplanarPoint(scratch.cameraDirection, event.point);
-            drag.current = { local, x: event.clientX, y: event.clientY, moved: false };
+            scratch.target.copy(event.point);
+            drag.current = {
+              local,
+              x: event.clientX,
+              y: event.clientY,
+              maxY: local.y + 0.15,
+              moved: false,
+            };
             event.target.setPointerCapture(event.pointerId);
             canvas.style.cursor = 'grabbing';
           }}

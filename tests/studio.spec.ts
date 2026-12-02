@@ -62,3 +62,36 @@ test('the card flips on click, keeps its side after dragging, and supports keybo
   await expect(flip).toHaveText('Ver reverso de la credencial');
   expect(errors).toEqual([]);
 });
+
+test('upward release and sustained downward and lateral pulls stay interactive', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/studio/');
+  const supportsWebGL = await page.evaluate(() =>
+    Boolean(document.createElement('canvas').getContext('webgl2')),
+  );
+  test.skip(!supportsWebGL, 'WebGL 2 is not available');
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeVisible();
+  await page.waitForTimeout(5000);
+  await page.mouse.move(720, 450);
+  await page.mouse.down();
+  await expect(canvas).toHaveCSS('cursor', 'grabbing');
+  await page.mouse.move(720, 100, { steps: 15 });
+  await page.mouse.up();
+  await page.waitForTimeout(2000);
+  await page.mouse.move(720, 450);
+  await page.mouse.down();
+  await expect(canvas).toHaveCSS('cursor', 'grabbing');
+  await page.mouse.move(720, 800, { steps: 15 });
+  await page.mouse.move(1420, 750, { steps: 12 });
+  await page.mouse.move(20, 750, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(2000);
+  await expect(page.locator('.lanyard-message')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

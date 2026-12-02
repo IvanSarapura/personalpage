@@ -6,8 +6,13 @@ export function createLanyardPhysics({ world, rapier, badge, anchor, points, joi
   const segmentCount = 16;
   if (points.length !== segmentCount + 1) throw new Error('Se requieren 17 puntos físicos');
   const bodies = [];
+  const attachedColliders = [];
   const halfLengths = [];
+  const starts = [];
+  const ends = [];
   const axis = new Vector3(0, 1, 0);
+  const badgeInverse = new Quaternion().copy(badge.rotation()).invert();
+  const badgeOrigin = new Vector3().copy(badge.translation());
   for (let i = 0; i < segmentCount; i++) {
     const delta = points[i + 1].clone().sub(points[i]);
     const length = delta.length();
@@ -24,7 +29,11 @@ export function createLanyardPhysics({ world, rapier, badge, anchor, points, joi
       .setLinearDamping(1.5)
       .setAngularDamping(2)
       .setAdditionalSolverIterations(24);
-    const body = world.createRigidBody(desc);
+    const attached = i === 0 || i === segmentCount - 1;
+    const body = attached ? badge : world.createRigidBody(desc);
+    const toBadge = (point) => point.clone().sub(badgeOrigin).applyQuaternion(badgeInverse);
+    starts.push(attached ? toBadge(points[i]) : new Vector3(0, -length / 2, 0));
+    ends.push(attached ? toBadge(points[i + 1]) : new Vector3(0, length / 2, 0));
     // The two branches collide with each other, not with their own neighbors.
     // Leave the last 15 mm at each join uncollided: the exported anchors are
     // only 2.6 mm apart and forcing thick colliders there would eject the cloth.
@@ -34,37 +43,35 @@ export function createLanyardPhysics({ world, rapier, badge, anchor, points, joi
       Math.max(0, (length - joinClearance) / 2 - radius),
       radius,
     )
-      .setTranslation(0, i === 0 ? joinClearance / 2 : i === 15 ? -joinClearance / 2 : 0, 0)
-      .setMass(0.01)
+      .setMass(attached ? 0 : 0.01)
       .setCollisionGroups(i < 7 ? 0x00020005 : i > 8 ? 0x00040003 : 0x00080001);
-    world.createCollider(collider, body);
+    const offset = new Vector3(
+      0,
+      i === 0 ? joinClearance / 2 : i === 15 ? -joinClearance / 2 : 0,
+      0,
+    );
+    if (attached) {
+      const localCenter = toBadge(center.clone().add(offset.applyQuaternion(rotation)));
+      const localRotation = badgeInverse.clone().multiply(rotation);
+      collider
+        .setTranslation(localCenter.x, localCenter.y, localCenter.z)
+        .setRotation(localRotation);
+    } else collider.setTranslation(offset.x, offset.y, offset.z);
+    const createdCollider = world.createCollider(collider, body);
+    if (attached) attachedColliders.push(createdCollider);
     bodies.push(body);
     halfLengths.push(length / 2);
   }
-  const end = (i, sign) => ({ x: 0, y: sign * halfLengths[i], z: 0 });
+  const end = (i, sign) => (sign < 0 ? starts[i] : ends[i]);
   const joint = (a, b, pa, pb) =>
     world.createImpulseJoint(rapier.JointData.spherical(pa, pb), a, b, true);
-  // Preserve the two measured exit frames at the folded textile join. A ball
-  // joint here lets both nearly coincident branches swivel through each other.
-  const attach = (index, badgePoint, segmentEnd) => {
-    const relative = new Quaternion()
-      .copy(badge.rotation())
-      .invert()
-      .multiply(new Quaternion().copy(bodies[index].rotation()));
-    world.createImpulseJoint(
-      rapier.JointData.fixed(badgePoint, relative, segmentEnd, new Quaternion()),
-      badge,
-      bodies[index],
-      true,
-    );
-  };
-  attach(0, joins[0], end(0, -1));
+  // The end segments are part of the badge rigid body. This preserves their
+  // exit frames without two nearly coincident fixed joints overconstraining it.
   for (let i = 1; i < segmentCount; i++) {
     if (i !== segmentCount / 2) {
       joint(bodies[i - 1], bodies[i], end(i - 1, 1), end(i, -1));
     }
   }
-  attach(segmentCount - 1, joins[1], end(segmentCount - 1, 1));
   const pointOn = (body, local, out) =>
     out.copy(local).applyQuaternion(body.rotation()).add(body.translation());
   const temp = new Vector3();
@@ -88,6 +95,9 @@ export function createLanyardPhysics({ world, rapier, badge, anchor, points, joi
     bodies,
     halfLengths,
     sample,
-    dispose: () => bodies.forEach((body) => world.removeRigidBody(body)),
+    dispose: () => {
+      attachedColliders.forEach((collider) => world.removeCollider(collider, true));
+      bodies.slice(1, -1).forEach((body) => world.removeRigidBody(body));
+    },
   };
 }

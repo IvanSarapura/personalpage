@@ -4,6 +4,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { createRibbonFromReference } from '../src/components/lanyard/ribbonGeometry.js';
 import { createLanyardPhysics } from '../src/components/lanyard/lanyardPhysics.js';
+import { createDragController } from '../src/components/lanyard/lanyardDrag.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 async function referenceScene() {
@@ -137,6 +138,10 @@ test('Rapier chain stays finite and approximately preserves its path under impul
     RAPIER.RigidBodyDesc.fixed().setTranslation(support.x, support.y, support.z),
   );
   const chain = createLanyardPhysics({ world, rapier: RAPIER, badge, anchor, points, joins });
+  assert.equal(chain.bodies[0], badge);
+  assert.equal(chain.bodies[15], badge);
+  assert.equal(chain.bodies[1].collider(0).collisionGroups(), 0x00020005);
+  assert.equal(chain.bodies[14].collider(0).collisionGroups(), 0x00040003);
   const supportSeparation = points[7].distanceTo(points[9]);
   assert.ok(supportSeparation > 0.01, 'Upper support must keep the two sides apart');
   const restLength = chain.halfLengths.reduce((sum, half) => sum + 2 * half, 0);
@@ -181,6 +186,9 @@ test('Rapier chain stays finite and approximately preserves its path under impul
   console.log(`Maximum sampled visual path error: ${(visualError * 100).toFixed(3)}%`);
   console.log(`Minimum signed lower-branch spacing: ${minLowerGap.toFixed(6)} units`);
   chain.dispose();
+  assert.equal(world.impulseJoints.len(), 0);
+  assert.equal(world.colliders.len(), 1);
+  assert.ok(badge.isValid());
   ribbon.dispose();
   world.free();
 });
@@ -222,5 +230,81 @@ test('segment colliders contact the badge and the opposite branch but ignore the
     oppositeContact = true;
   });
   assert.ok(oppositeContact, 'Expected contact between opposite branches');
+  world.free();
+});
+
+test('sustained downward pull stays bounded and the assembly recovers', async () => {
+  await RAPIER.init();
+  const scene = await referenceScene();
+  const ribbon = createRibbonFromReference(scene);
+  const points = Array.from({ length: 17 }, (_, i) =>
+    ribbon.root.localToWorld(ribbon.centers[i * 11].clone()),
+  );
+  const joins = ['Strap_Join_Front', 'Strap_Join_Back'].map((name) =>
+    scene.getObjectByName(name).getWorldPosition(new THREE.Vector3()),
+  );
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  world.timestep = 1 / 60;
+  const badge = world.createRigidBody(
+    RAPIER.RigidBodyDesc.dynamic().setLinearDamping(1.2).setAngularDamping(2),
+  );
+  world.createCollider(
+    RAPIER.ColliderDesc.cuboid(0.15, 0.2, 0.01).setTranslation(0, 0.5, 0).setMass(1),
+    badge,
+  );
+  const anchor = world.createRigidBody(
+    RAPIER.RigidBodyDesc.fixed().setTranslation(points[8].x, points[8].y, points[8].z),
+  );
+  const chain = createLanyardPhysics({ world, rapier: RAPIER, badge, anchor, points, joins });
+  const grab = new THREE.Vector3(0.1, 0.5, 0);
+  const applyDrag = createDragController(ribbon.restLength * 0.26);
+  let peakSpeed = 0;
+  let maxDistance = 0;
+  let minDot = 1;
+  const maxTargetY = grab.y + 0.15;
+  for (let frame = 0; frame < 1050; frame++) {
+    if ((frame >= 120 && frame < 180) || (frame >= 300 && frame < 660)) {
+      const target =
+        frame < 180
+          ? new THREE.Vector3(0.1, 1.5, 0)
+          : new THREE.Vector3(frame < 480 ? 5 : -5, -0.5, 0);
+      applyDrag(badge, grab, target, 1 / 60, maxTargetY);
+    }
+    world.step();
+    if (frame % 10 === 0) {
+      scene.position.copy(badge.translation());
+      scene.quaternion.copy(badge.rotation());
+      scene.updateMatrixWorld(true);
+      const physical = chain.sample().map((point) => ribbon.root.worldToLocal(point));
+      physical[0].copy(ribbon.centers[0]);
+      physical[16].copy(ribbon.centers[176]);
+      const visual = ribbon.update({ physicalPoints: physical });
+      for (let i = 1; i < visual.length - 1; i++) {
+        const first = visual[i].clone().sub(visual[i - 1]);
+        const second = visual[i + 1].clone().sub(visual[i]);
+        if (first.lengthSq() > 1e-10 && second.lengthSq() > 1e-10) {
+          minDot = Math.min(minDot, first.normalize().dot(second.normalize()));
+        }
+      }
+    }
+    const speed = new THREE.Vector3().copy(badge.linvel()).length();
+    const distance = new THREE.Vector3().copy(badge.translation()).length();
+    assert.ok(Number.isFinite(speed) && Number.isFinite(distance), `non-finite state at ${frame}`);
+    peakSpeed = Math.max(peakSpeed, speed);
+    maxDistance = Math.max(maxDistance, distance);
+    assert.ok(distance < 5, `escaped at ${frame}: ${distance}`);
+  }
+  console.log(
+    `Pull peak speed ${peakSpeed.toFixed(3)}, max displacement ${maxDistance.toFixed(3)}, min tangent dot ${minDot.toFixed(3)}`,
+  );
+  assert.ok(peakSpeed < 3, `unstable speed: ${peakSpeed}`);
+  assert.ok(maxDistance < 1.5, `excessive displacement: ${maxDistance}`);
+  assert.ok(
+    new THREE.Vector3().copy(badge.translation()).length() < 0.3,
+    'badge did not settle after release',
+  );
+  assert.ok(minDot > 0, `visual ribbon reverses direction: ${minDot}`);
+  chain.dispose();
+  ribbon.dispose();
   world.free();
 });
