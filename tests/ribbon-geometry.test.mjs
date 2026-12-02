@@ -1,0 +1,226 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import * as THREE from 'three';
+import { createRibbonFromReference } from '../src/components/lanyard/ribbonGeometry.js';
+import { createLanyardPhysics } from '../src/components/lanyard/lanyardPhysics.js';
+import RAPIER from '@dimforge/rapier3d-compat';
+
+async function referenceScene() {
+  const bytes = await readFile(
+    new URL('../public/lanyard/models/Lanyard_Reference.glb', import.meta.url),
+  );
+  const jsonLength = bytes.readUInt32LE(12);
+  const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + jsonLength));
+  const base = 28 + jsonLength;
+  function read(index) {
+    const a = gltf.accessors[index];
+    const v = gltf.bufferViews[a.bufferView];
+    const size = { SCALAR: 1, VEC2: 2, VEC3: 3 }[a.type];
+    const component = {
+      5126: [4, 'readFloatLE'],
+      5123: [2, 'readUInt16LE'],
+      5125: [4, 'readUInt32LE'],
+    }[a.componentType];
+    const values = [];
+    for (let i = 0; i < a.count; i++)
+      for (let j = 0; j < size; j++) {
+        values.push(
+          bytes[component[1]](
+            base +
+              (v.byteOffset ?? 0) +
+              (a.byteOffset ?? 0) +
+              i * (v.byteStride ?? size * component[0]) +
+              j * component[0],
+          ),
+        );
+      }
+    return { values, size };
+  }
+  const objects = gltf.nodes.map((node) => {
+    const object = new THREE.Object3D();
+    object.name = node.name;
+    if (node.translation) object.position.fromArray(node.translation);
+    if (node.rotation) object.quaternion.fromArray(node.rotation);
+    if (node.scale) object.scale.fromArray(node.scale);
+    if (node.mesh !== undefined)
+      for (const primitive of gltf.meshes[node.mesh].primitives) {
+        if (primitive.attributes.TEXCOORD_1 === undefined) continue;
+        const geometry = new THREE.BufferGeometry();
+        const pos = read(primitive.attributes.POSITION);
+        const uv = read(primitive.attributes.TEXCOORD_1);
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos.values, 3));
+        geometry.setAttribute('uv1', new THREE.Float32BufferAttribute(uv.values, 2));
+        geometry.setIndex(read(primitive.indices).values);
+        const material = new THREE.MeshBasicMaterial();
+        material.name = gltf.materials[primitive.material].name;
+        object.add(new THREE.Mesh(geometry, material));
+      }
+    return object;
+  });
+  gltf.nodes.forEach((node, i) =>
+    node.children?.forEach((child) => objects[i].add(objects[child])),
+  );
+  const scene = new THREE.Scene();
+  gltf.scenes[gltf.scene].nodes.forEach((i) => scene.add(objects[i]));
+  scene.updateMatrixWorld(true);
+  return scene;
+}
+
+test('reference ribbon preserves its sections, UVs and endpoints through synthetic deformations', async () => {
+  const ribbon = createRibbonFromReference(await referenceScene());
+  assert.equal(ribbon.centers.length, 177);
+  assert.ok(Math.abs(ribbon.restLength - 3.06185248) < 1e-6);
+  const snapshots = ribbon.pieces.map(({ geometry }) => ({
+    positions: Array.from(geometry.attributes.position.array),
+    uv: Array.from(geometry.attributes.uv1.array),
+  }));
+  for (const deformation of [
+    {},
+    { bend: 0.34 },
+    { twist: Math.PI / 4 },
+    { bend: 0.34, twist: Math.PI / 4 },
+  ]) {
+    ribbon.update(deformation);
+    ribbon.pieces.forEach(({ geometry, rows }, piece) => {
+      const position = geometry.attributes.position;
+      assert.deepEqual(Array.from(geometry.attributes.uv1.array), snapshots[piece].uv);
+      for (let i = 0; i < position.count; i++) {
+        for (let c = 0; c < 3; c++) {
+          const value = position.array[i * 3 + c];
+          assert.ok(Number.isFinite(value));
+          if (rows[i] === 0 || rows[i] === 176)
+            assert.ok(Math.abs(value - snapshots[piece].positions[i * 3 + c]) < 1e-6);
+        }
+      }
+      for (const value of geometry.attributes.normal.array) assert.ok(Number.isFinite(value));
+    });
+    const [front, back] = ['M_Strap_EXPORT_Front', 'M_Strap_EXPORT_Back'].map((name) =>
+      ribbon.pieces.find(({ mesh }) => mesh.material.name === name),
+    );
+    for (let row = 0; row < 177; row++) {
+      const get = (piece, u) => {
+        const index = piece.rows.findIndex(
+          (r, i) => r === row && Math.abs(piece.geometry.attributes.uv1.getX(i) - u) < 1e-5,
+        );
+        assert.ok(index >= 0);
+        return new THREE.Vector3().fromBufferAttribute(piece.geometry.attributes.position, index);
+      };
+      assert.ok(Math.abs(get(front, 0).distanceTo(get(front, 1)) - 0.104) < 1e-5);
+      assert.ok(Math.abs(get(front, 0.5).distanceTo(get(back, 0.5)) - 0.0012) < 1e-5);
+    }
+  }
+  ribbon.dispose();
+});
+
+test('Rapier chain stays finite and approximately preserves its path under impulse', async () => {
+  await RAPIER.init();
+  const scene = await referenceScene();
+  const ribbon = createRibbonFromReference(scene);
+  const points = Array.from({ length: 17 }, (_, i) =>
+    ribbon.root.localToWorld(ribbon.centers[i * 11].clone()),
+  );
+  const joins = ['Strap_Join_Front', 'Strap_Join_Back'].map((name) =>
+    scene.getObjectByName(name).getWorldPosition(new THREE.Vector3()),
+  );
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  world.timestep = 1 / 60;
+  const badge = world.createRigidBody(
+    RAPIER.RigidBodyDesc.dynamic().setLinearDamping(1.2).setAngularDamping(2),
+  );
+  world.createCollider(
+    RAPIER.ColliderDesc.cuboid(0.15, 0.2, 0.01).setTranslation(0, 0.5, 0).setMass(1),
+    badge,
+  );
+  const support = points[8];
+  const anchor = world.createRigidBody(
+    RAPIER.RigidBodyDesc.fixed().setTranslation(support.x, support.y, support.z),
+  );
+  const chain = createLanyardPhysics({ world, rapier: RAPIER, badge, anchor, points, joins });
+  const supportSeparation = points[7].distanceTo(points[9]);
+  assert.ok(supportSeparation > 0.01, 'Upper support must keep the two sides apart');
+  const restLength = chain.halfLengths.reduce((sum, half) => sum + 2 * half, 0);
+  let maxError = 0;
+  let visualError = 0;
+  let minLowerGap = Infinity;
+  const joinAxis = joins[0].clone().sub(joins[1]).normalize();
+  for (let frame = 0; frame < 600; frame++) {
+    if (frame === 120) badge.applyImpulse({ x: 0.8, y: 0, z: 0.15 }, true);
+    if (frame === 240) badge.applyTorqueImpulse({ x: 0, y: 0.025, z: 0.01 }, true);
+    world.step();
+    const samples = chain.sample();
+    const localGap = samples[1]
+      .clone()
+      .sub(samples[15])
+      .applyQuaternion(new THREE.Quaternion().copy(badge.rotation()).invert());
+    minLowerGap = Math.min(minLowerGap, localGap.dot(joinAxis));
+    assert.ok(samples[7].distanceTo(points[7]) < 1e-5);
+    assert.ok(samples[9].distanceTo(points[9]) < 1e-5);
+    const length = samples
+      .slice(1)
+      .reduce((sum, point, i) => sum + point.distanceTo(samples[i]), 0);
+    assert.ok(Number.isFinite(length));
+    maxError = Math.max(maxError, Math.abs(length - restLength) / restLength);
+    if (frame % 60 === 0) {
+      const local = samples.map((point) => ribbon.root.worldToLocal(point.clone()));
+      const visual = ribbon.update({ physicalPoints: local });
+      const visualLength = visual
+        .slice(1)
+        .reduce((sum, point, i) => sum + point.distanceTo(visual[i]), 0);
+      visualError = Math.max(
+        visualError,
+        Math.abs(visualLength - ribbon.restLength) / ribbon.restLength,
+      );
+    }
+  }
+  assert.ok(maxError < 0.02, `physical path error ${maxError}`);
+  assert.ok(visualError < 0.02, `sampled visual path error ${visualError}`);
+  assert.ok(minLowerGap > 0.0012, `lower branches crossed: ${minLowerGap}`);
+  console.log(`Maximum relative physical path error: ${(maxError * 100).toFixed(3)}%`);
+  console.log(`Upper support separation: ${supportSeparation.toFixed(4)} units`);
+  console.log(`Maximum sampled visual path error: ${(visualError * 100).toFixed(3)}%`);
+  console.log(`Minimum signed lower-branch spacing: ${minLowerGap.toFixed(6)} units`);
+  chain.dispose();
+  ribbon.dispose();
+  world.free();
+});
+
+test('segment colliders contact the badge and the opposite branch but ignore their own branch', async () => {
+  await RAPIER.init();
+  const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
+  const a = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic());
+  const b = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  const segment = world.createCollider(
+    RAPIER.ColliderDesc.ball(0.1).setCollisionGroups(0x00020005),
+    a,
+  );
+  const card = world.createCollider(
+    RAPIER.ColliderDesc.ball(0.1).setCollisionGroups(0x00010002),
+    b,
+  );
+  const otherSegment = world.createCollider(
+    RAPIER.ColliderDesc.ball(0.1).setCollisionGroups(0x00020005),
+    b,
+  );
+  const opposite = world.createCollider(
+    RAPIER.ColliderDesc.ball(0.1).setCollisionGroups(0x00040003),
+    b,
+  );
+  world.step();
+  let contacted = false;
+  world.contactPair(segment, card, () => {
+    contacted = true;
+  });
+  assert.ok(contacted, 'Expected segment/card contact');
+  let segmentContact = false;
+  world.contactPair(segment, otherSegment, () => {
+    segmentContact = true;
+  });
+  assert.equal(segmentContact, false);
+  let oppositeContact = false;
+  world.contactPair(segment, opposite, () => {
+    oppositeContact = true;
+  });
+  assert.ok(oppositeContact, 'Expected contact between opposite branches');
+  world.free();
+});

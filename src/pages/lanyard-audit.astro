@@ -1,0 +1,39 @@
+---
+import LanyardAudit from '../components/lanyard/LanyardAudit.jsx';
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Inspección de credencial</title>
+  </head>
+  <body>
+    <LanyardAudit client:only="react" />
+  </body>
+</html>
+<style is:global>
+  body {
+    margin: 0;
+    font:
+      16px system-ui,
+      sans-serif;
+    background: #16181a;
+    color: #fff;
+  }
+  .audit {
+    max-width: 70rem;
+    margin: auto;
+    padding: 1rem;
+  }
+  .audit-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+  .audit-canvas {
+    height: min(72vh, 55rem);
+    min-height: 20rem;
+  }
+</style>

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('Studio keeps the scene visible when WebGL is available', async ({ page }) => {
   const modelResponse = page.waitForResponse((response) =>
-    response.url().includes('/studio/MyVercelLanyard.glb'),
+    response.url().includes('/lanyard/models/Lanyard_Reference.glb'),
   );
   await page.goto('/studio/');
   const supportsWebGL = await page.evaluate(() => {
@@ -35,33 +35,11 @@ test('Studio displays a fallback when WebGL cannot be created', async ({ page })
   );
 });
 
-test('the ribbon shader detects its endpoints before projection', async ({ page }) => {
-  await page.addInitScript(() => {
-    const original = WebGL2RenderingContext.prototype.shaderSource;
-    WebGL2RenderingContext.prototype.shaderSource = function (
-      this: WebGL2RenderingContext,
-      shader,
-      source,
-    ) {
-      if (source.includes('all(equal(previous, position))')) {
-        document.documentElement.dataset.ribbonEndpointShader = 'stable';
-      }
-      return original.call(this, shader, source);
-    };
-  });
-  await page.goto('/studio/');
-  const supportsWebGL = await page.evaluate(() =>
-    Boolean(document.createElement('canvas').getContext('webgl2')),
-  );
-  test.skip(!supportsWebGL, 'WebGL 2 is not available in this browser');
-  await expect(page.locator('html')).toHaveAttribute('data-ribbon-endpoint-shader', 'stable', {
-    timeout: 30_000,
-  });
-});
-
 test('the card flips on click, keeps its side after dragging, and supports keyboard', async ({
   page,
 }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/studio/');
   const supportsWebGL = await page.evaluate(() =>
@@ -71,15 +49,16 @@ test('the card flips on click, keeps its side after dragging, and supports keybo
   const flip = page.locator('.lanyard-flip');
   await expect(flip).toHaveText('Ver reverso de la credencial', { timeout: 30_000 });
   await page.waitForTimeout(5000);
-  await page.mouse.click(720, 500);
+  await page.mouse.click(720, 450);
   await expect(flip).toHaveText('Ver frente de la credencial');
   await page.waitForTimeout(2000);
-  await page.mouse.move(720, 500);
+  await page.mouse.move(720, 450);
   await page.mouse.down();
-  await page.mouse.move(820, 500, { steps: 10 });
+  await page.mouse.move(820, 450, { steps: 10 });
   await page.mouse.up();
   await expect(flip).toHaveText('Ver frente de la credencial');
   await flip.focus();
   await page.keyboard.press('Enter');
   await expect(flip).toHaveText('Ver reverso de la credencial');
+  expect(errors).toEqual([]);
 });

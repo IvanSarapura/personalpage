@@ -1,0 +1,20 @@
+{
+    "fabric_final.png": {
+        "width": 512,
+        "height": 512,
+        "repeat_length": 1.0,
+        "uv_scale_v": 1.0
+    },
+    "fabric_printed_front.png": {
+        "width": 512,
+        "height": 2048,
+        "repeat_length": 4.0,
+        "uv_scale_v": 0.25
+    },
+    "fabric_printed_back.png": {
+        "width": 512,
+        "height": 2048,
+        "repeat_length": 4.0,
+        "uv_scale_v": 0.25
+    }
+}

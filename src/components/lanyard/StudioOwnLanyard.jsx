@@ -1,0 +1,313 @@
+import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Environment, Lightformer, useGLTF } from '@react-three/drei';
+import { CuboidCollider, Physics, RigidBody, useRapier } from '@react-three/rapier';
+import { createRibbonFromReference } from './ribbonGeometry.js';
+import { createLanyardPhysics } from './lanyardPhysics.js';
+
+const modelUrl = `${import.meta.env.BASE_URL}lanyard/models/Lanyard_Reference.glb`;
+
+class SceneError extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <p className="lanyard-message">No se pudo cargar la credencial 3D.</p>
+    ) : (
+      this.props.children
+    );
+  }
+}
+
+function useModel() {
+  const { scene } = useGLTF(modelUrl);
+  const data = useMemo(() => {
+    const model = scene.clone(true);
+    const fabricMaterials = new Map();
+    model.traverse((object) => {
+      if (!object.isMesh) return;
+      const adapt = (material) => {
+        if (!material.name.startsWith('M_Strap_')) return material;
+        if (!fabricMaterials.has(material)) {
+          const copy = material.clone();
+          if (copy.isMeshPhysicalMaterial) copy.sheen = 0.08;
+          if (copy.name === 'M_Strap_Fabric.001') copy.color.setRGB(0.006, 0.006, 0.007);
+          fabricMaterials.set(material, copy);
+        }
+        return fabricMaterials.get(material);
+      };
+      object.material = Array.isArray(object.material)
+        ? object.material.map(adapt)
+        : adapt(object.material);
+    });
+    model.updateMatrixWorld(true);
+    const ribbon = createRibbonFromReference(model);
+    const center = ribbon.centers[Math.floor(ribbon.centers.length / 2)].clone();
+    const support = ribbon.root.localToWorld(center);
+    const joins = ['Strap_Join_Front', 'Strap_Join_Back'].map((name) => {
+      const node = model.getObjectByName(name);
+      if (!node) throw new Error(`Falta ${name}`);
+      return model.worldToLocal(node.getWorldPosition(new THREE.Vector3())).toArray();
+    });
+    const card = model.getObjectByName('SM_Card');
+    const core = model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('SM_Core.001'));
+    if (!card || !core) throw new Error('Falta tarjeta o pivote');
+    const box = new THREE.Box3().setFromObject(card);
+    const boxCenter = box.getCenter(new THREE.Vector3());
+    const boxSize = box.getSize(new THREE.Vector3());
+    return {
+      model,
+      ribbon,
+      support,
+      joins,
+      core,
+      coreRotation: core.quaternion.clone(),
+      boxCenter,
+      boxSize,
+      fabricMaterials,
+    };
+  }, [scene]);
+  useEffect(
+    () => () => {
+      data.ribbon.dispose();
+      data.fabricMaterials.forEach((material) => material.dispose());
+    },
+    [data],
+  );
+  return data;
+}
+
+function Badge({ flipped, onFlip, reduced }) {
+  const data = useModel();
+  const badge = useRef();
+  const anchor = useRef();
+  const chain = useRef(null);
+  const { world, rapier } = useRapier();
+  const drag = useRef(null);
+  const canvas = useThree((state) => state.gl.domElement);
+  const scratch = useMemo(
+    () => ({
+      plane: new THREE.Plane(),
+      target: new THREE.Vector3(),
+      point: new THREE.Vector3(),
+      velocity: new THREE.Vector3(),
+      impulse: new THREE.Vector3(),
+      cameraDirection: new THREE.Vector3(),
+      turn: new THREE.Quaternion(),
+      axis: new THREE.Vector3(0, 1, 0),
+      angle: 0,
+    }),
+    [],
+  );
+  useEffect(() => {
+    if (reduced) return undefined;
+    data.model.updateWorldMatrix(true, true);
+    const points = Array.from({ length: 17 }, (_, index) =>
+      data.ribbon.root.localToWorld(data.ribbon.centers[index * 11].clone()),
+    );
+    const physics = createLanyardPhysics({
+      world,
+      rapier,
+      badge: badge.current,
+      anchor: anchor.current,
+      points,
+      joins: data.joins.map((value) => new THREE.Vector3().fromArray(value)),
+    });
+    chain.current = physics;
+    return () => {
+      chain.current = null;
+      physics.dispose();
+    };
+  }, [data, world, rapier, reduced]);
+  useEffect(() => {
+    const release = () => {
+      drag.current = null;
+      canvas.style.cursor = '';
+    };
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('blur', release);
+      canvas.style.cursor = '';
+    };
+  }, [canvas]);
+  useFrame(({ camera, pointer }, delta) => {
+    const targetAngle = flipped ? -Math.PI : 0;
+    scratch.angle = reduced
+      ? targetAngle
+      : THREE.MathUtils.damp(scratch.angle, targetAngle, 8, Math.min(delta, 0.05));
+    data.core.quaternion
+      .copy(scratch.turn.setFromAxisAngle(scratch.axis, scratch.angle))
+      .multiply(data.coreRotation);
+    if (!badge.current) return;
+    if (drag.current && !reduced) {
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(pointer, camera);
+      if (ray.ray.intersectPlane(scratch.plane, scratch.target)) {
+        const body = badge.current;
+        scratch.point
+          .copy(drag.current.local)
+          .applyQuaternion(body.rotation())
+          .add(body.translation());
+        const v = body.velocityAtPoint(scratch.point);
+        scratch.velocity.set(v.x, v.y, v.z);
+        scratch.impulse
+          .copy(scratch.target)
+          .sub(scratch.point)
+          .multiplyScalar(25)
+          .addScaledVector(scratch.velocity, -5);
+        scratch.impulse.clampLength(0, 18).multiplyScalar(Math.min(delta, 1 / 30));
+        body.applyImpulseAtPoint(scratch.impulse, scratch.point, true);
+      }
+    }
+    data.ribbon.root.updateWorldMatrix(true, false);
+    if (chain.current) {
+      const points = chain.current.sample().map((point) => data.ribbon.root.worldToLocal(point));
+      // The visual badge is interpolated by R3F, while Rapier samples fixed-step positions.
+      points[0].copy(data.ribbon.centers[0]);
+      points[16].copy(data.ribbon.centers[176]);
+      data.ribbon.update({ physicalPoints: points });
+    }
+  });
+  const release = (event) => {
+    if (event.target.hasPointerCapture?.(event.pointerId))
+      event.target.releasePointerCapture(event.pointerId);
+    const start = drag.current;
+    drag.current = null;
+    canvas.style.cursor = '';
+    if (start && !start.moved && event.type === 'pointerup') onFlip();
+  };
+  return (
+    <>
+      <RigidBody ref={anchor} type="fixed" position={data.support.toArray()} colliders={false} />
+      <RigidBody
+        ref={badge}
+        type={reduced ? 'fixed' : 'dynamic'}
+        colliders={false}
+        linearDamping={1.2}
+        angularDamping={2}
+      >
+        <CuboidCollider
+          args={[data.boxSize.x / 2, data.boxSize.y / 2, Math.max(data.boxSize.z / 2, 0.01)]}
+          position={data.boxCenter.toArray()}
+          mass={1}
+        />
+        <group
+          onPointerOver={() => {
+            canvas.style.cursor = 'grab';
+          }}
+          onPointerOut={() => {
+            if (!drag.current) canvas.style.cursor = '';
+          }}
+          onPointerDown={(event) => {
+            if (event.button !== 0 || event.object.name !== 'SM_Card') return;
+            event.stopPropagation();
+            const body = badge.current;
+            const local = event.point
+              .clone()
+              .sub(body.translation())
+              .applyQuaternion(new THREE.Quaternion().copy(body.rotation()).invert());
+            event.camera.getWorldDirection(scratch.cameraDirection);
+            scratch.plane.setFromNormalAndCoplanarPoint(scratch.cameraDirection, event.point);
+            drag.current = { local, x: event.clientX, y: event.clientY, moved: false };
+            event.target.setPointerCapture(event.pointerId);
+            canvas.style.cursor = 'grabbing';
+          }}
+          onPointerMove={(event) => {
+            if (
+              drag.current &&
+              Math.hypot(event.clientX - drag.current.x, event.clientY - drag.current.y) > 8
+            )
+              drag.current.moved = true;
+          }}
+          onPointerUp={release}
+          onPointerCancel={(event) => {
+            drag.current = null;
+            release(event);
+          }}
+          onLostPointerCapture={() => {
+            drag.current = null;
+            canvas.style.cursor = '';
+          }}
+        >
+          <primitive object={data.model} />
+        </group>
+      </RigidBody>
+    </>
+  );
+}
+
+function WatchContext({ onUnavailable }) {
+  const canvas = useThree((state) => state.gl.domElement);
+  useEffect(() => {
+    const lost = (event) => {
+      event.preventDefault();
+      onUnavailable();
+    };
+    canvas.addEventListener('webglcontextlost', lost);
+    return () => canvas.removeEventListener('webglcontextlost', lost);
+  }, [canvas, onUnavailable]);
+  return null;
+}
+
+export default function StudioOwnLanyard() {
+  const [ready, setReady] = useState(false);
+  const [reduced, setReduced] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const change = () => {
+      setReduced(query.matches);
+      setReady(true);
+    };
+    change();
+    query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  }, []);
+  return (
+    <div className="lanyard-scene">
+      {ready &&
+        (failed ? (
+          <p className="lanyard-message" role="status">
+            La credencial no está disponible en este navegador.
+          </p>
+        ) : (
+          <SceneError>
+            <Canvas
+              aria-hidden="true"
+              dpr={[1, 1.5]}
+              camera={{ position: [0, 1.55, 5], fov: 22 }}
+              onCreated={({ camera }) => camera.lookAt(0, 0.5, 0)}
+              fallback="La credencial no está disponible en este navegador."
+            >
+              <ambientLight intensity={Math.PI} />
+              <WatchContext onUnavailable={() => setFailed(true)} />
+              <Suspense fallback={null}>
+                <Physics interpolate gravity={[0, -9.81, 0]} timeStep={1 / 60}>
+                  <Badge
+                    reduced={reduced}
+                    flipped={flipped}
+                    onFlip={() => setFlipped((value) => !value)}
+                  />
+                </Physics>
+                <Environment blur={0.75}>
+                  <Lightformer intensity={3} position={[1, 2, 4]} scale={[8, 4, 1]} />
+                  <Lightformer intensity={4} position={[-3, 2, 2]} scale={[4, 4, 1]} />
+                </Environment>
+              </Suspense>
+            </Canvas>
+            <button
+              type="button"
+              className="lanyard-flip"
+              onClick={() => setFlipped((value) => !value)}
+            >
+              {flipped ? 'Ver frente de la credencial' : 'Ver reverso de la credencial'}
+            </button>
+          </SceneError>
+        ))}
+    </div>
+  );
+}
