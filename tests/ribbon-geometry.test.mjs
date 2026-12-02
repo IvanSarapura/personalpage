@@ -233,6 +233,76 @@ test('segment colliders contact the badge and the opposite branch but ignore the
   world.free();
 });
 
+test('entrance lowers the connected assembly and settles without numerical instability', async () => {
+  await RAPIER.init();
+  const scene = await referenceScene();
+  const ribbon = createRibbonFromReference(scene);
+  const initialHeight = 2;
+  const points = Array.from({ length: 17 }, (_, i) =>
+    ribbon.root
+      .localToWorld(ribbon.centers[i * 11].clone())
+      .add(new THREE.Vector3(0, initialHeight, 0)),
+  );
+  const joins = ['Strap_Join_Front', 'Strap_Join_Back'].map((name) =>
+    scene.getObjectByName(name).getWorldPosition(new THREE.Vector3()),
+  );
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  world.timestep = 1 / 60;
+  const badge = world.createRigidBody(
+    RAPIER.RigidBodyDesc.dynamic()
+      .setTranslation(0, initialHeight, 0)
+      .setLinearDamping(1.2)
+      .setAngularDamping(2),
+  );
+  world.createCollider(
+    RAPIER.ColliderDesc.cuboid(0.15, 0.2, 0.01).setTranslation(0, 0.5, 0).setMass(1),
+    badge,
+  );
+  const anchor = world.createRigidBody(
+    RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
+      points[8].x,
+      points[8].y,
+      points[8].z,
+    ),
+  );
+  const chain = createLanyardPhysics({
+    world,
+    rapier: RAPIER,
+    badge,
+    anchor,
+    points,
+    joins,
+    entranceHeight: initialHeight,
+  });
+  let maximumSpeed = 0;
+  let minimumY = Infinity;
+  let maxLengthError = 0;
+  const lengthAtRest = chain.halfLengths.reduce((sum, half) => sum + half * 2, 0);
+  for (let i = 0; i < 480; i++) {
+    chain.advanceEntrance(1 / 60);
+    world.step();
+    const position = badge.translation();
+    const speed = new THREE.Vector3().copy(badge.linvel()).length();
+    assert.ok(Number.isFinite(position.y) && Number.isFinite(speed), `non-finite state at ${i}`);
+    maximumSpeed = Math.max(maximumSpeed, speed);
+    minimumY = Math.min(minimumY, position.y);
+    const sample = chain.sample();
+    const length = sample.slice(1).reduce((sum, point, index) => sum + point.distanceTo(sample[index]), 0);
+    maxLengthError = Math.max(maxLengthError, Math.abs(length - lengthAtRest) / lengthAtRest);
+  }
+  console.log(
+    `Entrance: minimum Y ${minimumY.toFixed(3)}, final Y ${badge.translation().y.toFixed(3)}, peak speed ${maximumSpeed.toFixed(3)}`,
+  );
+  assert.ok(Math.abs(anchor.translation().y - (points[8].y - initialHeight)) < 1e-4);
+  assert.ok(Math.abs(badge.translation().y) < 0.3);
+  assert.ok(maximumSpeed < 6);
+  assert.ok(minimumY > -0.5);
+  assert.ok(maxLengthError < 0.02, `entrance length error ${maxLengthError}`);
+  chain.dispose();
+  ribbon.dispose();
+  world.free();
+});
+
 test('sustained downward pull stays bounded and the assembly recovers', async () => {
   await RAPIER.init();
   const scene = await referenceScene();

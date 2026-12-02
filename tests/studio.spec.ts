@@ -35,6 +35,34 @@ test('Studio displays a fallback when WebGL cannot be created', async ({ page })
   );
 });
 
+test('the badge enters on load and reduced motion remains still', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const model = page.waitForResponse((response) =>
+    response.url().includes('Lanyard_Reference.glb'),
+  );
+  await page.goto('/studio/');
+  test.skip(
+    !(await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')))),
+    'WebGL 2 is not available',
+  );
+  await model;
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeVisible();
+  const before = await canvas.screenshot();
+  await page.waitForTimeout(3000);
+  const after = await canvas.screenshot();
+  expect(before.equals(after)).toBe(false);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(canvas).toBeVisible();
+  await page.waitForTimeout(3000);
+  const still = await canvas.screenshot();
+  await page.waitForTimeout(1000);
+  expect(still.equals(await canvas.screenshot())).toBe(true);
+});
+
 test('the card flips on click, keeps its side after dragging, and supports keyboard', async ({
   page,
 }) => {
