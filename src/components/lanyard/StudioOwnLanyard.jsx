@@ -67,7 +67,22 @@ function useModel() {
     const terminalJoin = model.worldToLocal(centerJoin.getWorldPosition(new THREE.Vector3()));
     const card = model.getObjectByName('SM_Card');
     const core = model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('SM_Core.001'));
-    if (!card || !core) throw new Error('Falta tarjeta o pivote');
+    if (!card?.isMesh || !card.material?.isMeshStandardMaterial || !card.material.map || !core)
+      throw new Error('Falta tarjeta o pivote');
+    // Preserve imported maps, UV transforms and material properties while
+    // matching the previous scene's reflective card finish.
+    const cardMaterial = card.material.isMeshPhysicalMaterial
+      ? card.material.clone()
+      : THREE.MeshStandardMaterial.prototype.copy.call(
+          new THREE.MeshPhysicalMaterial(),
+          card.material,
+        );
+    cardMaterial.defines.PHYSICAL = '';
+    cardMaterial.clearcoat = 1;
+    cardMaterial.clearcoatRoughness = 0.15;
+    cardMaterial.roughness = 0.3;
+    cardMaterial.metalness = 0.5;
+    card.material = cardMaterial;
     const box = new THREE.Box3().setFromObject(card);
     const boxCenter = box.getCenter(new THREE.Vector3());
     const boxSize = box.getSize(new THREE.Vector3());
@@ -83,12 +98,14 @@ function useModel() {
       boxCenter,
       boxSize,
       fabricMaterials,
+      cardMaterial,
     };
   }, [scene]);
   useEffect(
     () => () => {
       data.ribbon.dispose();
       data.fabricMaterials.forEach((material) => material.dispose());
+      data.cardMaterial.dispose();
     },
     [data],
   );
@@ -351,8 +368,30 @@ export default function StudioOwnLanyard() {
                   />
                 </Physics>
                 <Environment blur={0.75}>
-                  <Lightformer intensity={3} position={[1, 2, 4]} scale={[8, 4, 1]} />
-                  <Lightformer intensity={4} position={[-3, 2, 2]} scale={[4, 4, 1]} />
+                  <Lightformer
+                    intensity={2}
+                    position={[0, -1, 5]}
+                    rotation={[0, 0, Math.PI / 3]}
+                    scale={[100, 0.1, 1]}
+                  />
+                  <Lightformer
+                    intensity={3}
+                    position={[-1, -1, 1]}
+                    rotation={[0, 0, Math.PI / 3]}
+                    scale={[100, 0.1, 1]}
+                  />
+                  <Lightformer
+                    intensity={3}
+                    position={[1, 1, 1]}
+                    rotation={[0, 0, Math.PI / 3]}
+                    scale={[100, 0.1, 1]}
+                  />
+                  <Lightformer
+                    intensity={10}
+                    position={[-10, 0, 14]}
+                    rotation={[0, Math.PI / 2, Math.PI / 3]}
+                    scale={[100, 10, 1]}
+                  />
                 </Environment>
               </Suspense>
             </Canvas>

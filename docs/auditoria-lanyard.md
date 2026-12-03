@@ -45,6 +45,12 @@ Las posiciones físicas se interpolan sobre las secciones de la malla conservand
 
 Para la apariencia en Studio se clonan los materiales textiles y se reduce el sheen blanco exportado a 0,08; el material liso de los bordes se ajusta al negro del tejido. Las texturas y los materiales del GLB original no se modifican. La cámara usa un campo de visión de 27° para acercar el modelo.
 
+### Iluminación de la tarjeta
+
+Los GLB de referencia y de `main` contienen la misma imagen WebP `VercelCard` (SHA-256 `e335b1fb02f5667fae6dab97b91e76b592bb4a30b342508bd01dfc3c5ac0cbb1`) y exportan `M_Card` con metalicidad 0 y rugosidad 0,5. Sin embargo, `main` reemplazaba ese material en tiempo de ejecución por uno físico con metalicidad 0,5, rugosidad 0,3 y clearcoat 1 con rugosidad 0,15. Además utilizaba tres fuentes ambientales estrechas inclinadas y una lateral; la escena propia utilizaba dos fuentes amplias. Ambos canvas conservan los ajustes de color y tone mapping predeterminados de React Three Fiber.
+
+Para recuperar el aspecto solicitado, Studio crea una copia física del material de tarjeta importado, conservando sus mapas y propiedades generales, y aplica los mismos valores de acabado de `main`. El entorno reproduce las fuentes de reflexión de esa versión. Esto cambia deliberadamente el acabado en tiempo de ejecución respecto del GLB de Blender, sin modificar el archivo ni los materiales textiles. Se compararon capturas del frente y reverso con movimiento reducido y una captura durante el arrastre; quedan pendientes la valoración estética del usuario y la comprobación en dispositivos reales.
+
 Las juntas esféricas no proporcionan rigidez de flexión ni torsión: la orientación de cada sección sigue siendo una aproximación visual y no tiene transporte paralelo o continuidad temporal. No hay autocolisión de la cinta ni articulación física independiente de tarjeta y gancho; el giro de la tarjeta es visual. Los puntos de Rapier se leen en pasos discretos y pueden requerir interpolación temporal. El presupuesto de 24 iteraciones adicionales por segmento se eligió para esa prueba, no está medido en dispositivos reales. Siguen pendientes pruebas de interacción extrema, rendimiento, dispositivos y evaluación visual de costuras, texturas, uniones y movimientos. El componente anterior permanece en el repositorio para referencia y no está conectado a la página.
 
 ## Estabilidad del arrastre
