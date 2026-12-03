@@ -240,7 +240,7 @@ export function createLanyardPhysics({
     terminal,
     halfLengths,
     sample,
-    advanceTerminalOrientation: (dt) => {
+    advanceTerminalOrientation: (dt, allowRestAlignment = true) => {
       if (!terminal) return;
       terminalForward.set(0, 0, 1).applyQuaternion(terminal.rotation());
       badgeForward.set(0, 0, 1).applyQuaternion(badge.rotation());
@@ -267,6 +267,35 @@ export function createLanyardPhysics({
         badge.applyTorqueImpulse({ x: 0, y: torque * dt, z: 0 }, true);
         terminal.applyTorqueImpulse({ x: 0, y: -torque * dt, z: 0 }, true);
       }
+      if (!allowRestAlignment || (entranceHeight && entranceTime < 3)) return;
+      // The camera is on the scene's +Z axis. Apply a bounded world-space
+      // restoring torque only as motion settles; never steer during a drag.
+      const linearVelocity = badge.linvel();
+      const angularVelocity = badge.angvel();
+      const linearSpeed = Math.hypot(linearVelocity.x, linearVelocity.y, linearVelocity.z);
+      const angularSpeed = Math.hypot(angularVelocity.x, angularVelocity.y, angularVelocity.z);
+      const restWeight = Math.max(
+        0,
+        1 -
+          Math.max(
+            linearSpeed / terminalMotion.frontLinearSpeed,
+            angularSpeed / terminalMotion.frontAngularSpeed,
+          ),
+      );
+      const heading = Math.atan2(terminalForward.x, terminalForward.z);
+      const correction =
+        Math.max(
+          -terminalMotion.maxFrontTorque,
+          Math.min(
+            terminalMotion.maxFrontTorque,
+            -Math.sin(heading) * terminalMotion.frontStiffness -
+              terminal.angvel().y * terminalMotion.frontDamping,
+          ),
+        ) *
+        restWeight *
+        restWeight;
+      if (Math.abs(correction) > 1e-4)
+        terminal.applyTorqueImpulse({ x: 0, y: correction * dt, z: 0 }, true);
     },
     advanceEntrance: (dt) => {
       const descentDuration = 1.15;

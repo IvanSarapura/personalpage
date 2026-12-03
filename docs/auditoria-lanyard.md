@@ -2,6 +2,14 @@
 
 ## Estado y alcance
 
+### Orientación al detenerse
+
+El resorte de torsión existente corrige la diferencia entre el terminal y la tarjeta, pero no la orientación del conjunto frente a la cámara. Por eso ambos pueden quedar girados después de una interacción. Se añadió al terminal un par de retorno limitado hacia el eje horizontal +Z de la escena, amortiguado y atenuado según la velocidad. Se desactiva durante el arrastre y los primeros tres segundos de entrada; no modifica la articulación ni la elección visual de frente o reverso. Es un control de orientación añadido a la simulación, no una consecuencia exclusiva de la gravedad. La referencia depende de la posición actual de la cámara y debería revisarse si esta cambia.
+
+En una simulación con el modelo de referencia y un impulso de giro controlado, la desviación horizontal a los seis segundos pasó de unos 5,1° a 1,2°. Se ensayan también la entrada, los tirones y la conexión de las ramas; estas mediciones no garantizan el resultado para todos los gestos o dispositivos. La orientación influye en los reflejos, pero su apariencia también depende de la iluminación y los materiales.
+
+En el ensayo de entrada el cuerpo termina con una inclinación física de alrededor de 0,15° hacia delante o atrás. En cambio, la cámara anterior estaba a Y 1,55 y miraba hacia Y 0,5 desde Z 5, lo que inclinaba su eje unos 11,9° y producía una perspectiva trapezoidal sobre la tarjeta vertical. Se ajustó la cámara a Y 0,85 conservando el objetivo y la distancia Z: mira hacia abajo unos 4°, con una perspectiva suave y sin forzar la orientación del cuerpo. La perspectiva y los reflejos siguen variando durante el movimiento.
+
 `/studio` presenta una integración provisional del modelo propio para poder evaluar el resultado en la página real. El visor aislado está en `/lanyard-audit/` y permite alternar los dos GLB, orbitar y mostrar anclajes y ejes. No modifica los modelos ni sus materiales.
 
 El proyecto usa Astro 7, React 19, Three.js 0.187, React Three Fiber 9, Drei 10 y React Three Rapier 2; npm y Playwright ya están configurados. La escena actual de Studio utiliza tres segmentos Rapier con juntas de cuerda y una junta esférica, gravedad -40 y paso fijo 1/60. El arrastre cambia la tarjeta a cinemática; dos MeshLine orientadas a cámara representan las ramas. Su sensación de peso, oscilación, arrastre, liberación y giro es referencia funcional, pero su geometría, proyección y arrastre no constituyen el diseño físico final de la cinta propia.

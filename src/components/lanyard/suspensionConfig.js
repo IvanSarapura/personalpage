@@ -22,4 +22,9 @@ export const terminalMotion = Object.freeze({
   torsionStiffness: 0.06,
   torsionDamping: 0.025,
   maxTorque: 0.08,
+  frontStiffness: 0.08,
+  frontDamping: 0.02,
+  maxFrontTorque: 0.02,
+  frontLinearSpeed: 0.45,
+  frontAngularSpeed: 1.5,
 });

@@ -14,6 +14,7 @@ import { createLanyardPhysics } from './lanyardPhysics.js';
 import { createDragController } from './lanyardDrag.js';
 import { createReleasePose, entranceAngularVelocity } from './releasePose.js';
 import { badgeMotion, suspension } from './suspensionConfig.js';
+import { sceneCamera } from './sceneCamera.js';
 
 const modelUrl = `${import.meta.env.BASE_URL}lanyard/models/Lanyard_Reference.glb`;
 const entranceHeight = 2.2;
@@ -191,7 +192,7 @@ function Badge({ flipped, onFlip, reduced }) {
   }, [canvas]);
   useBeforePhysicsStep(() => {
     chain.current?.advanceEntrance(1 / 60);
-    chain.current?.advanceTerminalOrientation(1 / 60);
+    chain.current?.advanceTerminalOrientation(1 / 60, !drag.current);
     if (drag.current && badge.current && !reduced) {
       applyDrag(badge.current, drag.current.local, scratch.target, 1 / 60, drag.current.maxY);
     }
@@ -353,8 +354,8 @@ export default function StudioOwnLanyard() {
             <Canvas
               aria-hidden="true"
               dpr={[1, 1.5]}
-              camera={{ position: [0, 1.55, 5], fov: 22 }}
-              onCreated={({ camera }) => camera.lookAt(0, 0.5, 0)}
+              camera={{ position: sceneCamera.position, fov: sceneCamera.fov }}
+              onCreated={({ camera }) => camera.lookAt(...sceneCamera.target)}
               fallback="La credencial no está disponible en este navegador."
             >
               <ambientLight intensity={Math.PI} />

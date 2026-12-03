@@ -10,6 +10,7 @@ import {
   entranceAngularVelocity,
 } from '../src/components/lanyard/releasePose.js';
 import { badgeMotion, suspension } from '../src/components/lanyard/suspensionConfig.js';
+import { sceneCamera } from '../src/components/lanyard/sceneCamera.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 async function referenceScene() {
@@ -249,11 +250,30 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   const support = ribbon.root.localToWorld(ribbon.centers[88].clone());
   const entranceHeight = 2.2;
   const pose = createReleasePose(support, -0.48, entranceHeight);
-  const camera = new THREE.PerspectiveCamera(22, 1, 0.1, 100);
-  camera.position.set(0, 1.55, 5);
-  camera.lookAt(0, 0.5, 0);
+  const camera = new THREE.PerspectiveCamera(sceneCamera.fov, 1, 0.1, 100);
+  camera.position.fromArray(sceneCamera.position);
+  camera.lookAt(...sceneCamera.target);
   camera.updateMatrixWorld();
   const cardBounds = new THREE.Box3().setFromObject(scene.getObjectByName('SM_Card'));
+  const projectedTop = new THREE.Vector3(
+    cardBounds.max.x,
+    cardBounds.max.y,
+    cardBounds.max.z,
+  ).project(camera);
+  const projectedBottom = new THREE.Vector3(
+    cardBounds.max.x,
+    cardBounds.min.y,
+    cardBounds.max.z,
+  ).project(camera);
+  const cameraPitch = Math.atan2(
+    sceneCamera.position[1] - sceneCamera.target[1],
+    sceneCamera.position[2] - sceneCamera.target[2],
+  );
+  assert.ok(Math.abs(THREE.MathUtils.radToDeg(cameraPitch) - 4) < 0.1);
+  assert.ok(
+    Math.abs(projectedTop.x - projectedBottom.x) < 0.03,
+    'perspective should remain subtle',
+  );
   for (const x of [cardBounds.min.x, cardBounds.max.x]) {
     for (const y of [cardBounds.min.y, cardBounds.max.y]) {
       for (const z of [cardBounds.min.z, cardBounds.max.z]) {
@@ -396,6 +416,7 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   assert.ok(maximumLateralMotion > 0.005, 'entry should sway');
   assert.ok(reboundHeight > 0.08, 'the badge should rise after the downward overshoot');
   const finalForward = new THREE.Vector3(0, 0, 1).applyQuaternion(badge.rotation());
+  assert.ok(Math.abs(finalForward.y) < 0.02, 'the badge should settle nearly vertical');
   console.log(
     `Entrance: max forward change ${maxForwardChange.toFixed(3)}, after half second ${visibleForwardChange.toFixed(3)}, final ${finalForward.toArray().map((n) => n.toFixed(3))}`,
   );
@@ -577,7 +598,7 @@ test('lateral drags swing back and settle in both directions', async () => {
     const target = grab.clone().add(new THREE.Vector3(direction * 0.6, 0, 0));
     for (let i = 0; i < 90; i++) {
       drag(badge, grab, target, 1 / 60, grab.y + 0.15);
-      chain.advanceTerminalOrientation(1 / 60);
+      chain.advanceTerminalOrientation(1 / 60, false);
       world.step();
     }
     const released = badge.translation().x;
@@ -696,7 +717,7 @@ test('common terminal joint rotates, reconnects and remains stable', async () =>
   for (let i = 0; i < 1200; i++) {
     if (i >= 360 && i < 720)
       drag(badge, center, new THREE.Vector3(i < 540 ? 5 : -5, -2, 0), 1 / 60, center.y + 0.15);
-    chain.advanceTerminalOrientation(1 / 60);
+    chain.advanceTerminalOrientation(1 / 60, !(i >= 360 && i < 720));
     world.step();
     const terminalRotation = new THREE.Quaternion().copy(chain.terminal.rotation());
     const badgeRotation = new THREE.Quaternion().copy(badge.rotation());
@@ -722,7 +743,11 @@ test('common terminal joint rotates, reconnects and remains stable', async () =>
     const angularSpeed = new THREE.Vector3().copy(badge.angvel()).length();
     assert.ok(Number.isFinite(angularSpeed));
     maxAngularSpeed = Math.max(maxAngularSpeed, angularSpeed);
-    if (i === 359) assert.ok(new THREE.Vector3(0, 0, 1).applyQuaternion(badge.rotation()).z > 0.99);
+    if (i === 359) {
+      const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(badge.rotation());
+      console.log('Terminal rest forward', forward.toArray());
+      assert.ok(Math.abs(forward.x) < 0.025, 'badge should return to the scene front');
+    }
     if (distance > 5) break;
   }
   console.log(
@@ -812,7 +837,7 @@ test('upper suspension supports repeated pulls and recovers', async () => {
             : new THREE.Vector3(i % 120 < 60 ? 5 : -5, i % 90 < 45 ? -5 : 2, 0);
         drag(badge, grab, target, 1 / 60, grab.y + 0.15);
       }
-      chain.advanceTerminalOrientation(1 / 60);
+      chain.advanceTerminalOrientation(1 / 60, !(i < 180 || (i >= 360 && i < 600)));
       world.step();
       const speed = new THREE.Vector3().copy(badge.linvel()).length();
       const distance = new THREE.Vector3().copy(badge.translation()).length();
