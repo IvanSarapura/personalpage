@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 
-// Sixteen rigid segments keep their own lengths; spherical joints allow bending.
-// Two fixed segments retain the curved upper return and separate the branches.
+// Rigid segments retain their lengths; two bounded spring links permit stretch.
+// Two upper segments retain the curved return and separate the branches.
 export function createLanyardPhysics({
   world,
   rapier,
@@ -83,7 +83,35 @@ export function createLanyardPhysics({
   // exit frames without two nearly coincident fixed joints overconstraining it.
   for (let i = 1; i < segmentCount; i++) {
     if (i !== segmentCount / 2) {
-      joint(bodies[i - 1], bodies[i], end(i - 1, 1), end(i, -1));
+      const a = bodies[i - 1];
+      const b = bodies[i];
+      const pa = end(i - 1, 1);
+      const pb = end(i, -1);
+      if (i === 4 || i === 12) {
+        // Keep the spring anchors inside their segments so their rest distance
+        // is nonzero, and cap separation with a rope constraint.
+        const springA = pa.clone().add(new Vector3(0, -0.04, 0));
+        const springB = pb.clone().add(new Vector3(0, 0.04, 0));
+        const restLength = points[i - 1]
+          .clone()
+          .sub(points[i])
+          .normalize()
+          .multiplyScalar(0.04)
+          .add(points[i + 1].clone().sub(points[i]).normalize().multiplyScalar(-0.04))
+          .length();
+        world.createImpulseJoint(
+          rapier.JointData.spring(restLength, 100, 3, springA, springB),
+          a,
+          b,
+          true,
+        );
+        world.createImpulseJoint(
+          rapier.JointData.rope(restLength + 0.08, springA, springB),
+          a,
+          b,
+          true,
+        );
+      } else joint(a, b, pa, pb);
     }
   }
   const pointOn = (body, local, out) =>
