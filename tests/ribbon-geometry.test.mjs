@@ -306,12 +306,22 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   const initialY = badge.translation().y;
   let maximumLateralMotion = 0;
   let maxLengthError = 0;
+  let supportDropAtHalfSecond = 0;
+  let maxUpperLength = 0;
   const trajectory = [];
   const lengthAtRest = chain.halfLengths.reduce((sum, half) => sum + half * 2, 0);
   for (let i = 0; i < 480; i++) {
     chain.advanceEntrance(1 / 60);
     world.step();
     const position = badge.translation();
+    if (i === 29) supportDropAtHalfSecond = support.y + entranceHeight - anchor.translation().y;
+    const upperAnchor = new THREE.Vector3()
+      .copy(anchor.translation())
+      .add(new THREE.Vector3(0, suspension.restLength, 0));
+    maxUpperLength = Math.max(
+      maxUpperLength,
+      upperAnchor.distanceTo(chain.upperSupport.translation()),
+    );
     trajectory.push({ x: position.x, y: position.y });
     const speed = new THREE.Vector3().copy(badge.linvel()).length();
     assert.ok(Number.isFinite(position.y) && Number.isFinite(speed), `non-finite state at ${i}`);
@@ -337,6 +347,11 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
     'badge should swing toward the centre',
   );
   assert.ok(maximumSpeed < 6);
+  assert.ok(supportDropAtHalfSecond > 0.9, 'the support should gain speed early in the entrance');
+  assert.ok(
+    maxUpperLength < suspension.maxLength + 0.01,
+    `upper suspension overextended: ${maxUpperLength}`,
+  );
   assert.ok(minimumY > -0.8);
   assert.ok(maximumLateralMotion > 0.005, 'entry should sway');
   assert.ok(reboundHeight > 0.08, 'the badge should rise after the downward overshoot');
