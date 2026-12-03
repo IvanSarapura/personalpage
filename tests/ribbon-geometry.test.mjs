@@ -6,6 +6,7 @@ import { createRibbonFromReference } from '../src/components/lanyard/ribbonGeome
 import { createLanyardPhysics } from '../src/components/lanyard/lanyardPhysics.js';
 import { createDragController } from '../src/components/lanyard/lanyardDrag.js';
 import { createReleasePose } from '../src/components/lanyard/releasePose.js';
+import { suspension } from '../src/components/lanyard/suspensionConfig.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 async function referenceScene() {
@@ -422,7 +423,9 @@ test('upper suspension supports repeated pulls and recovers', async () => {
       );
       peakSpeed = Math.max(peakSpeed, speed);
       maxDistance = Math.max(maxDistance, distance);
-      const top = new THREE.Vector3().copy(anchor.translation()).add(new THREE.Vector3(0, 0.3, 0));
+      const top = new THREE.Vector3()
+        .copy(anchor.translation())
+        .add(new THREE.Vector3(0, suspension.restLength, 0));
       maxSuspensionLength = Math.max(
         maxSuspensionLength,
         top.distanceTo(chain.upperSupport.translation()),
@@ -436,11 +439,21 @@ test('upper suspension supports repeated pulls and recovers', async () => {
       if (i >= 180 && i < 360) rebound = Math.max(rebound, badge.translation().y);
     }
     console.log(
-      `Upper suspension: speed ${peakSpeed}, distance ${maxDistance}, final ${badge.translation().y}`,
+      `Upper suspension: speed ${peakSpeed}, distance ${maxDistance}, max length ${maxSuspensionLength}, rebound ${rebound - pulled}, final ${badge.translation().y}`,
     );
     assert.ok(peakSpeed < 4 && maxDistance < 2);
-    assert.ok(rest - pulled > 0.05 && rebound - pulled > 0.05);
-    assert.ok(maxSuspensionLength < 0.49, `upper suspension overextended: ${maxSuspensionLength}`);
+    assert.ok(
+      rest - pulled > (branchElastic ? 0.1 : 0.08),
+      'downward pull should stretch the suspension',
+    );
+    assert.ok(
+      rebound - pulled > (branchElastic ? 0.15 : 0.1),
+      'release should produce a visible recovery',
+    );
+    assert.ok(
+      maxSuspensionLength < suspension.maxLength + 0.01,
+      `upper suspension overextended: ${maxSuspensionLength}`,
+    );
     assert.ok(Math.abs(badge.translation().y - rest) < 0.15);
     chain.dispose();
     assert.equal(world.impulseJoints.len(), 0);

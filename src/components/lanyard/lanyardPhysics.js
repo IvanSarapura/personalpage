@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { suspension } from './suspensionConfig.js';
 
 // Rigid segments retain their lengths; two bounded spring links permit stretch.
 // Two upper segments retain the curved return and separate the branches.
@@ -28,22 +29,33 @@ export function createLanyardPhysics({
     ? world.createRigidBody(
         rapier.RigidBodyDesc.dynamic()
           .setTranslation(supportOrigin.x, supportOrigin.y, supportOrigin.z)
-          .setAdditionalMass(0.15)
+          .setAdditionalMass(suspension.mass)
           .lockRotations()
-          .setLinearDamping(2)
+          .setLinearDamping(suspension.linearDamping)
           .setAdditionalSolverIterations(24),
       )
     : null;
   if (upperSupport) {
-    const top = { x: 0, y: 0.3, z: 0 };
+    const top = { x: 0, y: suspension.restLength, z: 0 };
     const bottom = { x: 0, y: 0, z: 0 };
     world.createImpulseJoint(
-      rapier.JointData.spring(0.3, 130, 8, top, bottom),
+      rapier.JointData.spring(
+        suspension.restLength,
+        suspension.stiffness,
+        suspension.damping,
+        top,
+        bottom,
+      ),
       anchor,
       upperSupport,
       true,
     );
-    world.createImpulseJoint(rapier.JointData.rope(0.45, top, bottom), anchor, upperSupport, true);
+    world.createImpulseJoint(
+      rapier.JointData.rope(suspension.maxLength, top, bottom),
+      anchor,
+      upperSupport,
+      true,
+    );
   }
   for (let i = 0; i < segmentCount; i++) {
     const delta = points[i + 1].clone().sub(points[i]);

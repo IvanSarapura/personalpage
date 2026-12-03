@@ -13,6 +13,7 @@ import { createRibbonFromReference } from './ribbonGeometry.js';
 import { createLanyardPhysics } from './lanyardPhysics.js';
 import { createDragController } from './lanyardDrag.js';
 import { createReleasePose } from './releasePose.js';
+import { suspension } from './suspensionConfig.js';
 
 const modelUrl = `${import.meta.env.BASE_URL}lanyard/models/Lanyard_Reference.glb`;
 const entranceHeight = 2.2;
@@ -192,8 +193,8 @@ function Badge({ flipped, onFlip, reduced }) {
       const position = upperStrip.geometry.getAttribute('position');
       position.setXYZ(0, bottom.x - 0.04, bottom.y, bottom.z);
       position.setXYZ(1, bottom.x + 0.04, bottom.y, bottom.z);
-      position.setXYZ(2, top.x - 0.04, top.y + 0.3, top.z);
-      position.setXYZ(3, top.x + 0.04, top.y + 0.3, top.z);
+      position.setXYZ(2, top.x - 0.04, top.y + suspension.restLength, top.z);
+      position.setXYZ(3, top.x + 0.04, top.y + suspension.restLength, top.z);
       position.needsUpdate = true;
       upperStrip.geometry.computeVertexNormals();
     }
