@@ -61,6 +61,6 @@ Para evitar objetivos del cursor que la cadena no puede alcanzar, el desplazamie
 
 ### Entrada y rebote
 
-La versión anterior de `main` comenzaba con los cuerpos descentrados y gravedad más intensa; su caída generaba una oscilación inicial. La nueva entrada parte de una configuración inclinada alrededor del soporte, que permanece fijo. Se rota el conjunto físico completo en reposo para conservar las distancias entre juntas, y Rapier determina la caída y la oscilación bajo gravedad, sin mover el soporte ni añadir impulsos programados. Con movimiento reducido se presenta directamente el modelo quieto.
+La versión anterior de `main` comenzaba con los cuerpos descentrados y gravedad más intensa; su caída generaba una oscilación inicial. La entrada actual comienza con el conjunto inclinado y desplazado hacia arriba. Durante 1,7 segundos el soporte desciende suavemente hasta su posición definitiva; la tarjeta y los segmentos móviles permanecen controlados por Rapier bajo gravedad. Se conserva la configuración de reposo de las juntas al inicio, sin impulsos programados. Con movimiento reducido se presenta directamente el modelo quieto.
 
-En el ensayo de entrada, la tarjeta pasó de X -0,995 a X -0,048, con velocidad máxima de 1,181 unidades/s; la variación del recorrido físico permaneció por debajo del 2 %. Las cifras describen ese caso concreto, no certifican el resultado visual o rendimiento en todos los dispositivos.
+En el ensayo de entrada, la tarjeta pasó de X -0,995 a X -0,050, con velocidad máxima de 2,751 unidades/s; la variación del recorrido físico permaneció por debajo del 2 %. Las cifras describen ese caso concreto, no certifican el resultado visual o rendimiento en todos los dispositivos.

@@ -47,12 +47,14 @@ async function referenceScene() {
     if (node.scale) object.scale.fromArray(node.scale);
     if (node.mesh !== undefined)
       for (const primitive of gltf.meshes[node.mesh].primitives) {
-        if (primitive.attributes.TEXCOORD_1 === undefined) continue;
+        if (primitive.attributes.TEXCOORD_1 === undefined && node.name !== 'SM_Card') continue;
         const geometry = new THREE.BufferGeometry();
         const pos = read(primitive.attributes.POSITION);
-        const uv = read(primitive.attributes.TEXCOORD_1);
         geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos.values, 3));
-        geometry.setAttribute('uv1', new THREE.Float32BufferAttribute(uv.values, 2));
+        if (primitive.attributes.TEXCOORD_1 !== undefined) {
+          const uv = read(primitive.attributes.TEXCOORD_1);
+          geometry.setAttribute('uv1', new THREE.Float32BufferAttribute(uv.values, 2));
+        }
         geometry.setIndex(read(primitive.indices).values);
         const material = new THREE.MeshBasicMaterial();
         material.name = gltf.materials[primitive.material].name;
@@ -239,7 +241,24 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   const scene = await referenceScene();
   const ribbon = createRibbonFromReference(scene);
   const support = ribbon.root.localToWorld(ribbon.centers[88].clone());
-  const pose = createReleasePose(support);
+  const entranceHeight = 2.2;
+  const pose = createReleasePose(support, -0.38, entranceHeight);
+  const camera = new THREE.PerspectiveCamera(22, 1, 0.1, 100);
+  camera.position.set(0, 1.55, 5);
+  camera.lookAt(0, 0.5, 0);
+  camera.updateMatrixWorld();
+  const cardBounds = new THREE.Box3().setFromObject(scene.getObjectByName('SM_Card'));
+  for (const x of [cardBounds.min.x, cardBounds.max.x]) {
+    for (const y of [cardBounds.min.y, cardBounds.max.y]) {
+      for (const z of [cardBounds.min.z, cardBounds.max.z]) {
+        const projected = new THREE.Vector3(x, y, z)
+          .applyQuaternion(pose.rotation)
+          .add(pose.position)
+          .project(camera);
+        assert.ok(projected.y > 1, 'the whole card should start above the camera view');
+      }
+    }
+  }
   const points = Array.from({ length: 17 }, (_, i) =>
     ribbon.root
       .localToWorld(ribbon.centers[i * 11].clone())
@@ -263,7 +282,11 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
     badge,
   );
   const anchor = world.createRigidBody(
-    RAPIER.RigidBodyDesc.fixed().setTranslation(support.x, support.y, support.z),
+    RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
+      support.x,
+      support.y + entranceHeight,
+      support.z,
+    ),
   );
   const chain = createLanyardPhysics({
     world,
@@ -272,6 +295,7 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
     anchor,
     points,
     joins,
+    entranceHeight,
   });
   let maximumSpeed = 0;
   let minimumY = Infinity;
@@ -281,6 +305,7 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   let maxLengthError = 0;
   const lengthAtRest = chain.halfLengths.reduce((sum, half) => sum + half * 2, 0);
   for (let i = 0; i < 480; i++) {
+    chain.advanceEntrance(1 / 60);
     world.step();
     const position = badge.translation();
     const speed = new THREE.Vector3().copy(badge.linvel()).length();
@@ -298,7 +323,7 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
     `Entrance: initial X ${initialX.toFixed(3)}, final X ${badge.translation().x.toFixed(3)}, minimum Y ${minimumY.toFixed(3)}, final Y ${badge.translation().y.toFixed(3)}, lateral ${maximumLateralMotion.toFixed(3)}, peak speed ${maximumSpeed.toFixed(3)}`,
   );
   assert.ok(Math.abs(anchor.translation().y - support.y) < 1e-4);
-  assert.ok(minimumY < initialY - 0.05, 'gravity should lower the badge');
+  assert.ok(minimumY < initialY - 1.5, 'the badge should enter from above');
   assert.ok(
     Math.abs(badge.translation().x) < Math.abs(initialX),
     'badge should swing toward the centre',

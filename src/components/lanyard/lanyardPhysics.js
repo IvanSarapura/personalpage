@@ -2,7 +2,15 @@ import { Quaternion, Vector3 } from 'three';
 
 // Sixteen rigid segments keep their own lengths; spherical joints allow bending.
 // Two fixed segments retain the curved upper return and separate the branches.
-export function createLanyardPhysics({ world, rapier, badge, anchor, points, joins }) {
+export function createLanyardPhysics({
+  world,
+  rapier,
+  badge,
+  anchor,
+  points,
+  joins,
+  entranceHeight = 0,
+}) {
   const segmentCount = 16;
   if (points.length !== segmentCount + 1) throw new Error('Se requieren 17 puntos físicos');
   const bodies = [];
@@ -23,7 +31,13 @@ export function createLanyardPhysics({ world, rapier, badge, anchor, points, joi
       .add(points[i + 1])
       .multiplyScalar(0.5);
     const isUpperReturn = i === 7 || i === 8;
-    const desc = (isUpperReturn ? rapier.RigidBodyDesc.fixed() : rapier.RigidBodyDesc.dynamic())
+    const desc = (
+      isUpperReturn
+        ? entranceHeight
+          ? rapier.RigidBodyDesc.kinematicPositionBased()
+          : rapier.RigidBodyDesc.fixed()
+        : rapier.RigidBodyDesc.dynamic()
+    )
       .setTranslation(center.x, center.y, center.z)
       .setRotation(rotation)
       .setLinearDamping(1.5)
@@ -91,10 +105,27 @@ export function createLanyardPhysics({ world, rapier, badge, anchor, points, joi
     result.push(pointOn(badge, joins[1], new Vector3()));
     return result;
   }
+  const supports = [anchor, bodies[7], bodies[8]];
+  const supportStarts = supports.map((body) => ({ ...body.translation() }));
+  let entranceTime = 0;
   return {
     bodies,
     halfLengths,
     sample,
+    advanceEntrance: (dt) => {
+      if (!entranceHeight || entranceTime >= 1.7) return;
+      entranceTime = Math.min(1.7, entranceTime + dt);
+      const t = entranceTime / 1.7;
+      const progress = t * t * t * (t * (t * 6 - 15) + 10);
+      supports.forEach((body, i) => {
+        const start = supportStarts[i];
+        body.setNextKinematicTranslation({
+          x: start.x,
+          y: start.y - entranceHeight * progress,
+          z: start.z,
+        });
+      });
+    },
     dispose: () => {
       attachedColliders.forEach((collider) => world.removeCollider(collider, true));
       bodies.slice(1, -1).forEach((body) => world.removeRigidBody(body));
