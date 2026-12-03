@@ -10,6 +10,8 @@ export function createLanyardPhysics({
   points,
   joins,
   entranceHeight = 0,
+  upperElastic = false,
+  branchElastic = true,
 }) {
   const segmentCount = 16;
   if (points.length !== segmentCount + 1) throw new Error('Se requieren 17 puntos físicos');
@@ -21,6 +23,28 @@ export function createLanyardPhysics({
   const axis = new Vector3(0, 1, 0);
   const badgeInverse = new Quaternion().copy(badge.rotation()).invert();
   const badgeOrigin = new Vector3().copy(badge.translation());
+  const supportOrigin = points[8].clone();
+  const upperSupport = upperElastic
+    ? world.createRigidBody(
+        rapier.RigidBodyDesc.dynamic()
+          .setTranslation(supportOrigin.x, supportOrigin.y, supportOrigin.z)
+          .setAdditionalMass(0.15)
+          .lockRotations()
+          .setLinearDamping(2)
+          .setAdditionalSolverIterations(24),
+      )
+    : null;
+  if (upperSupport) {
+    const top = { x: 0, y: 0.3, z: 0 };
+    const bottom = { x: 0, y: 0, z: 0 };
+    world.createImpulseJoint(
+      rapier.JointData.spring(0.3, 130, 8, top, bottom),
+      anchor,
+      upperSupport,
+      true,
+    );
+    world.createImpulseJoint(rapier.JointData.rope(0.45, top, bottom), anchor, upperSupport, true);
+  }
   for (let i = 0; i < segmentCount; i++) {
     const delta = points[i + 1].clone().sub(points[i]);
     const length = delta.length();
@@ -44,10 +68,23 @@ export function createLanyardPhysics({
       .setAngularDamping(2)
       .setAdditionalSolverIterations(24);
     const attached = i === 0 || i === segmentCount - 1;
-    const body = attached ? badge : world.createRigidBody(desc);
+    const sharedUpper = isUpperReturn && upperSupport;
+    const body = attached ? badge : sharedUpper ? upperSupport : world.createRigidBody(desc);
     const toBadge = (point) => point.clone().sub(badgeOrigin).applyQuaternion(badgeInverse);
-    starts.push(attached ? toBadge(points[i]) : new Vector3(0, -length / 2, 0));
-    ends.push(attached ? toBadge(points[i + 1]) : new Vector3(0, length / 2, 0));
+    starts.push(
+      attached
+        ? toBadge(points[i])
+        : sharedUpper
+          ? points[i].clone().sub(supportOrigin)
+          : new Vector3(0, -length / 2, 0),
+    );
+    ends.push(
+      attached
+        ? toBadge(points[i + 1])
+        : sharedUpper
+          ? points[i + 1].clone().sub(supportOrigin)
+          : new Vector3(0, length / 2, 0),
+    );
     // The two branches collide with each other, not with their own neighbors.
     // Leave the last 15 mm at each join uncollided: the exported anchors are
     // only 2.6 mm apart and forcing thick colliders there would eject the cloth.
@@ -70,6 +107,9 @@ export function createLanyardPhysics({
       collider
         .setTranslation(localCenter.x, localCenter.y, localCenter.z)
         .setRotation(localRotation);
+    } else if (sharedUpper) {
+      const localCenter = center.clone().add(offset.applyQuaternion(rotation)).sub(supportOrigin);
+      collider.setTranslation(localCenter.x, localCenter.y, localCenter.z).setRotation(rotation);
     } else collider.setTranslation(offset.x, offset.y, offset.z);
     const createdCollider = world.createCollider(collider, body);
     if (attached) attachedColliders.push(createdCollider);
@@ -87,7 +127,7 @@ export function createLanyardPhysics({
       const b = bodies[i];
       const pa = end(i - 1, 1);
       const pb = end(i, -1);
-      if (i === 4 || i === 12) {
+      if (branchElastic && (i === 4 || i === 12)) {
         // Keep the spring anchors inside their segments so their rest distance
         // is nonzero, and cap separation with a rope constraint.
         const springA = pa.clone().add(new Vector3(0, -0.04, 0));
@@ -120,7 +160,8 @@ export function createLanyardPhysics({
   function sample() {
     const result = [pointOn(badge, joins[0], new Vector3())];
     for (let i = 1; i < segmentCount; i++) {
-      if (i === segmentCount / 2) result.push(new Vector3().copy(anchor.translation()));
+      if (i === segmentCount / 2)
+        result.push(new Vector3().copy((upperSupport || anchor).translation()));
       else if (i === 7) result.push(pointOn(bodies[7], end(7, -1), new Vector3()));
       else if (i === 9) result.push(pointOn(bodies[8], end(8, 1), new Vector3()));
       else
@@ -133,7 +174,7 @@ export function createLanyardPhysics({
     result.push(pointOn(badge, joins[1], new Vector3()));
     return result;
   }
-  const supports = [anchor, bodies[7], bodies[8]];
+  const supports = upperSupport ? [anchor] : [anchor, bodies[7], bodies[8]];
   const supportStarts = supports.map((body) => ({ ...body.translation() }));
   const badgeDamping = { linear: badge.linearDamping(), angular: badge.angularDamping() };
   if (entranceHeight) {
@@ -143,6 +184,7 @@ export function createLanyardPhysics({
   let entranceTime = 0;
   return {
     bodies,
+    upperSupport,
     halfLengths,
     sample,
     advanceEntrance: (dt) => {
@@ -178,7 +220,7 @@ export function createLanyardPhysics({
         badge.setAngularDamping(badgeDamping.angular);
       }
       attachedColliders.forEach((collider) => world.removeCollider(collider, true));
-      bodies.slice(1, -1).forEach((body) => world.removeRigidBody(body));
+      new Set(bodies.slice(1, -1)).forEach((body) => world.removeRigidBody(body));
     },
   };
 }

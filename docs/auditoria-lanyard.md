@@ -61,6 +61,12 @@ Para introducir una elasticidad acotada, una unión esférica de cada rama se su
 
 En el ensayo vertical con la misma fuerza anterior, el origen de la tarjeta pasa de Y -0,0922 en reposo a -0,1189 durante el tirón y alcanza -0,0800 tras soltarla. En un ensayo de impulso la mayor variación de longitud muestreada fue 5,493 % para el recorrido físico y 3,621 % para el visual. Se comprobaron también entrada, tirones laterales y alternados extremos, y limpieza de juntas. Estos resultados corresponden a los casos ensayados: la elasticidad está concentrada en dos uniones, no es un modelo continuo de tela, y quedan por evaluar la apariencia y el comportamiento en dispositivos reales.
 
+### Prueba de suspensión superior
+
+Se añadió un soporte dinámico común a las dos secciones superiores de la cinta, conectado al anclaje de entrada mediante un resorte amortiguado y una cuerda que limita la separación. Los dos segmentos centrales comparten ese cuerpo para conservar su separación sin juntas redundantes. Un pequeño plano con material de la cinta representa el tramo superior; es una aproximación visual experimental, no geometría exportada de Blender ni la antigua MeshLine.
+
+En un ensayo con las dos uniones elásticas de las ramas todavía activas, el origen de la tarjeta pasó de Y -0,190 a -0,269 durante el tirón y volvió a -0,189 tras soltarse y recuperarse; el soporte descendió 0,053 unidades bajo ese tirón. Con las uniones elásticas de las ramas desactivadas, el recorrido vertical bajo el mismo tirón fue 0,054 unidades frente a 0,079 con ellas activas. Se mantienen activas para esta prueba. Se comprobaron además arrastres extremos alternados, longitud máxima de la suspensión, entrada y limpieza. Este ensayo no compara todavía las dos configuraciones mediante una evaluación visual ni demuestra estabilidad bajo todos los gestos, colisiones o dispositivos.
+
 ### Tirones laterales extremos
 
 Con un objetivo alternado a ±5 unidades, el modelo anterior superó 9 unidades de desplazamiento. Desactivar los contactos entre ramas no cambió ese resultado en el ensayo, lo que descarta esos contactos como causa suficiente para reproducirlo. Ambos tramos de salida estaban unidos a la tarjeta mediante juntas fijas separadas solo por 0,0026 unidades: son restricciones redundantes y sensibles numéricamente. Ahora esos dos tramos comparten directamente el cuerpo de la tarjeta mediante colliders de masa cero, conservando su pose y eliminando las dos juntas fijas. Los cuerpos y colliders añadidos se eliminan al desmontar.

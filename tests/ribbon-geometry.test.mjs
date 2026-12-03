@@ -296,6 +296,7 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
     points,
     joins,
     entranceHeight,
+    upperElastic: true,
   });
   assert.ok(badge.linearDamping() < 1.2 && badge.angularDamping() < 2);
   let maximumSpeed = 0;
@@ -352,6 +353,100 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   chain.dispose();
   ribbon.dispose();
   world.free();
+});
+
+test('upper suspension supports repeated pulls and recovers', async () => {
+  await RAPIER.init();
+  for (const branchElastic of [true, false]) {
+    const scene = await referenceScene();
+    const ribbon = createRibbonFromReference(scene);
+    const points = Array.from({ length: 17 }, (_, i) =>
+      ribbon.root.localToWorld(ribbon.centers[i * 11].clone()),
+    );
+    const joins = ['Strap_Join_Front', 'Strap_Join_Back'].map((name) =>
+      scene.getObjectByName(name).getWorldPosition(new THREE.Vector3()),
+    );
+    const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    world.timestep = 1 / 60;
+    const badge = world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic().setLinearDamping(1.2).setAngularDamping(2),
+    );
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(0.15, 0.2, 0.01).setTranslation(0, 0.5, 0).setMass(1),
+      badge,
+    );
+    const anchor = world.createRigidBody(
+      RAPIER.RigidBodyDesc.fixed().setTranslation(points[8].x, points[8].y, points[8].z),
+    );
+    const chain = createLanyardPhysics({
+      world,
+      rapier: RAPIER,
+      badge,
+      anchor,
+      points,
+      joins,
+      upperElastic: true,
+      branchElastic,
+    });
+    const drag = createDragController(ribbon.restLength * 0.26);
+    const grab = new THREE.Vector3(0, 0.5, 0);
+    for (let i = 0; i < 180; i++) world.step();
+    const rest = badge.translation().y;
+    const supportRest = chain.upperSupport.translation().y;
+    let peakSpeed = 0;
+    let maxDistance = 0;
+    let pulled = 0;
+    let rebound = -Infinity;
+    let maxSuspensionLength = 0;
+    for (let i = 0; i < 900; i++) {
+      if (i < 180 || (i >= 360 && i < 600)) {
+        const target =
+          i < 180
+            ? new THREE.Vector3(0, -0.5, 0)
+            : new THREE.Vector3(i % 120 < 60 ? 5 : -5, i % 90 < 45 ? -5 : 2, 0);
+        drag(badge, grab, target, 1 / 60, grab.y + 0.15);
+      }
+      world.step();
+      const speed = new THREE.Vector3().copy(badge.linvel()).length();
+      const distance = new THREE.Vector3().copy(badge.translation()).length();
+      assert.ok(Number.isFinite(speed) && Number.isFinite(distance), `non-finite at ${i}`);
+      const samples = chain.sample();
+      assert.ok(
+        samples.every(
+          (point) =>
+            Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.z),
+        ),
+      );
+      assert.ok(
+        Math.abs(samples[7].distanceTo(samples[9]) - points[7].distanceTo(points[9])) < 1e-4,
+      );
+      peakSpeed = Math.max(peakSpeed, speed);
+      maxDistance = Math.max(maxDistance, distance);
+      const top = new THREE.Vector3().copy(anchor.translation()).add(new THREE.Vector3(0, 0.3, 0));
+      maxSuspensionLength = Math.max(
+        maxSuspensionLength,
+        top.distanceTo(chain.upperSupport.translation()),
+      );
+      if (i === 179) {
+        pulled = badge.translation().y;
+        console.log(
+          `Upper suspension: rest ${rest}, pulled ${pulled}, support rest ${supportRest}, pulled ${chain.upperSupport.translation().y}`,
+        );
+      }
+      if (i >= 180 && i < 360) rebound = Math.max(rebound, badge.translation().y);
+    }
+    console.log(
+      `Upper suspension: speed ${peakSpeed}, distance ${maxDistance}, final ${badge.translation().y}`,
+    );
+    assert.ok(peakSpeed < 4 && maxDistance < 2);
+    assert.ok(rest - pulled > 0.05 && rebound - pulled > 0.05);
+    assert.ok(maxSuspensionLength < 0.49, `upper suspension overextended: ${maxSuspensionLength}`);
+    assert.ok(Math.abs(badge.translation().y - rest) < 0.15);
+    chain.dispose();
+    assert.equal(world.impulseJoints.len(), 0);
+    ribbon.dispose();
+    world.free();
+  }
 });
 
 test('downward pull and release remain bounded', async () => {

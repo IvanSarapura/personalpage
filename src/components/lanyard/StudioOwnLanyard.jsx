@@ -112,6 +112,27 @@ function Badge({ flipped, onFlip, reduced }) {
     [],
   );
   const applyDrag = useMemo(() => createDragController(data.ribbon.restLength * 0.26), [data]);
+  const upperStrip = useMemo(() => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
+    const uv = new Float32Array([0, 0, 1, 0, 0, 2, 1, 2]);
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geometry.setAttribute('uv1', new THREE.BufferAttribute(uv.slice(), 2));
+    geometry.setIndex([0, 1, 2, 2, 1, 3]);
+    const reference = data.ribbon.pieces.find(
+      (piece) => piece.mesh.material.name === 'M_Strap_EXPORT_Front',
+    );
+    const material = reference.mesh.material.clone();
+    material.side = THREE.DoubleSide;
+    return { geometry, material };
+  }, [data]);
+  useEffect(
+    () => () => {
+      upperStrip.geometry.dispose();
+      upperStrip.material.dispose();
+    },
+    [upperStrip],
+  );
   useEffect(() => {
     if (reduced) return undefined;
     data.model.updateWorldMatrix(true, true);
@@ -126,6 +147,7 @@ function Badge({ flipped, onFlip, reduced }) {
       points,
       joins: data.joins.map((value) => new THREE.Vector3().fromArray(value)),
       entranceHeight,
+      upperElastic: true,
     });
     chain.current = physics;
     return () => {
@@ -164,6 +186,17 @@ function Badge({ flipped, onFlip, reduced }) {
       scratch.ray.ray.intersectPlane(scratch.plane, scratch.target);
     }
     data.ribbon.root.updateWorldMatrix(true, false);
+    if (anchor.current && (chain.current || reduced)) {
+      const top = anchor.current.translation();
+      const bottom = chain.current ? chain.current.upperSupport.translation() : data.support;
+      const position = upperStrip.geometry.getAttribute('position');
+      position.setXYZ(0, bottom.x - 0.04, bottom.y, bottom.z);
+      position.setXYZ(1, bottom.x + 0.04, bottom.y, bottom.z);
+      position.setXYZ(2, top.x - 0.04, top.y + 0.3, top.z);
+      position.setXYZ(3, top.x + 0.04, top.y + 0.3, top.z);
+      position.needsUpdate = true;
+      upperStrip.geometry.computeVertexNormals();
+    }
     if (chain.current) {
       const points = chain.current.sample().map((point) => data.ribbon.root.worldToLocal(point));
       // The visual badge is interpolated by R3F, while Rapier samples fixed-step positions.
@@ -182,6 +215,7 @@ function Badge({ flipped, onFlip, reduced }) {
   };
   return (
     <>
+      <mesh geometry={upperStrip.geometry} material={upperStrip.material} frustumCulled={false} />
       <RigidBody
         ref={anchor}
         type={reduced ? 'fixed' : 'kinematicPosition'}
