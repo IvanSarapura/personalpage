@@ -19,7 +19,11 @@ export function createDragController(maxHorizontalTravel) {
       Math.min(localGrab.x + maxHorizontalTravel, impulse.x),
     );
     impulse.sub(point).multiplyScalar(25).addScaledVector(velocity, -5);
-    impulse.clampLength(0, 10).multiplyScalar(timeStep);
+    // Extra tension is reserved for downward pulls; lateral and upward pulls
+    // retain their original force limit. Blend to avoid a directional jump.
+    const downwardRatio = Math.max(0, -impulse.y) / Math.max(impulse.length(), 1e-8);
+    const downwardWeight = Math.max(0, Math.min(1, (downwardRatio - 0.7) / 0.3));
+    impulse.clampLength(0, 10 + 6 * downwardWeight).multiplyScalar(timeStep);
     // Limit leverage on the long card while preserving off-center movement.
     point.lerp(body.worldCom(), 0.65);
     body.applyImpulseAtPoint(impulse, point, true);

@@ -371,6 +371,106 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   world.free();
 });
 
+test('drag force remains limited by direction', () => {
+  const drag = createDragController(1);
+  let applied;
+  const body = {
+    rotation: () => new THREE.Quaternion(),
+    translation: () => new THREE.Vector3(),
+    velocityAtPoint: () => new THREE.Vector3(),
+    worldCom: () => new THREE.Vector3(),
+    applyImpulseAtPoint: (impulse) => {
+      applied = impulse.clone();
+    },
+  };
+  const step = 1 / 60;
+  for (const [target, limit] of [
+    [new THREE.Vector3(10, 0, 0), 10],
+    [new THREE.Vector3(0, 10, 0), 10],
+    [new THREE.Vector3(0, -10, 0), 16],
+  ]) {
+    drag(body, new THREE.Vector3(), target, step);
+    assert.ok(Math.abs(applied.length() / step - limit) < 1e-6);
+  }
+});
+
+test('dragging during entrance remains bounded and recovers', async () => {
+  await RAPIER.init();
+  for (const target of [new THREE.Vector3(0, -3, 0), new THREE.Vector3(5, -3, 0)]) {
+    const scene = await referenceScene();
+    const ribbon = createRibbonFromReference(scene);
+    const support = ribbon.root.localToWorld(ribbon.centers[88].clone());
+    const pose = createReleasePose(support, -0.48, 2.2);
+    const points = Array.from({ length: 17 }, (_, i) =>
+      ribbon.root
+        .localToWorld(ribbon.centers[i * 11].clone())
+        .applyQuaternion(pose.rotation)
+        .add(pose.position),
+    );
+    const joins = ['Strap_Join_Front', 'Strap_Join_Back'].map((name) =>
+      scene.getObjectByName(name).getWorldPosition(new THREE.Vector3()),
+    );
+    const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    world.timestep = 1 / 60;
+    const badge = world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(pose.position.x, pose.position.y, pose.position.z)
+        .setRotation(pose.rotation)
+        .setLinearDamping(1.2)
+        .setAngularDamping(2),
+    );
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(0.15, 0.2, 0.01).setTranslation(0, 0.5, 0).setMass(1),
+      badge,
+    );
+    const anchor = world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
+        support.x,
+        support.y + 2.2,
+        support.z,
+      ),
+    );
+    const chain = createLanyardPhysics({
+      world,
+      rapier: RAPIER,
+      badge,
+      anchor,
+      points,
+      joins,
+      entranceHeight: 2.2,
+      upperElastic: true,
+    });
+    const drag = createDragController(ribbon.restLength * 0.26);
+    const grab = new THREE.Vector3(0, 0.5, 0);
+    let maxSpeed = 0;
+    let maxDistance = 0;
+    for (let i = 0; i < 600; i++) {
+      chain.advanceEntrance(1 / 60);
+      if (i >= 25 && i < 100) drag(badge, grab, target, 1 / 60, grab.y + 0.15);
+      world.step();
+      const speed = new THREE.Vector3().copy(badge.linvel()).length();
+      const distance = new THREE.Vector3().copy(badge.translation()).length();
+      assert.ok(Number.isFinite(speed) && Number.isFinite(distance), `non-finite at ${i}`);
+      maxSpeed = Math.max(maxSpeed, speed);
+      maxDistance = Math.max(maxDistance, distance);
+      assert.ok(
+        chain
+          .sample()
+          .every((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)),
+      );
+    }
+    console.log(
+      `Entrance drag: max speed ${maxSpeed.toFixed(3)}, max distance ${maxDistance.toFixed(3)}, final ${badge.translation().y.toFixed(3)}`,
+    );
+    assert.ok(maxSpeed < 8 && maxDistance < 4);
+    assert.ok(new THREE.Vector3().copy(badge.translation()).length() < 0.5);
+    chain.dispose();
+    assert.equal(world.impulseJoints.len(), 0);
+    ribbon.dispose();
+    world.free();
+  }
+});
+
 test('upper suspension supports repeated pulls and recovers', async () => {
   await RAPIER.init();
   for (const branchElastic of [true, false]) {
@@ -462,7 +562,7 @@ test('upper suspension supports repeated pulls and recovers', async () => {
       'downward pull should stretch the suspension',
     );
     assert.ok(
-      rebound - pulled > (branchElastic ? 0.15 : 0.1),
+      rebound - pulled > (branchElastic ? 0.23 : 0.19),
       'release should produce a visible recovery',
     );
     assert.ok(
