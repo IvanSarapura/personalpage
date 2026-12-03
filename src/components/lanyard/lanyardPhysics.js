@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { suspension } from './suspensionConfig.js';
+import { suspension, terminalMotion } from './suspensionConfig.js';
 
 // Rigid segments retain their lengths; two bounded spring links permit stretch.
 // Two upper segments retain the curved return and separate the branches.
@@ -13,6 +13,7 @@ export function createLanyardPhysics({
   entranceHeight = 0,
   upperElastic = false,
   branchElastic = true,
+  terminalJoin = null,
 }) {
   const segmentCount = 16;
   if (points.length !== segmentCount + 1) throw new Error('Se requieren 17 puntos físicos');
@@ -24,6 +25,35 @@ export function createLanyardPhysics({
   const axis = new Vector3(0, 1, 0);
   const badgeInverse = new Quaternion().copy(badge.rotation()).invert();
   const badgeOrigin = new Vector3().copy(badge.translation());
+  const terminalOrigin = terminalJoin
+    ? terminalJoin.clone().applyQuaternion(badge.rotation()).add(badgeOrigin)
+    : null;
+  const terminal = terminalOrigin
+    ? world.createRigidBody(
+        rapier.RigidBodyDesc.dynamic()
+          .setTranslation(terminalOrigin.x, terminalOrigin.y, terminalOrigin.z)
+          .setRotation(badge.rotation())
+          .setAdditionalMassProperties(
+            terminalMotion.mass,
+            { x: 0, y: 0, z: 0 },
+            { x: terminalMotion.inertia, y: terminalMotion.inertia, z: terminalMotion.inertia },
+            { x: 0, y: 0, z: 0, w: 1 },
+          )
+          .setLinearDamping(terminalMotion.linearDamping)
+          .setAngularDamping(terminalMotion.angularDamping)
+          .setAdditionalSolverIterations(24),
+      )
+    : null;
+  const terminalJoins = terminal ? joins.map((point) => point.clone().sub(terminalJoin)) : null;
+  if (terminal) {
+    const joint = world.createImpulseJoint(
+      rapier.JointData.spherical({ x: 0, y: 0, z: 0 }, terminalJoin),
+      terminal,
+      badge,
+      true,
+    );
+    joint.setContactsEnabled(false);
+  }
   const supportOrigin = points[8].clone();
   const upperSupport = upperElastic
     ? world.createRigidBody(
@@ -81,18 +111,26 @@ export function createLanyardPhysics({
       .setAdditionalSolverIterations(24);
     const attached = i === 0 || i === segmentCount - 1;
     const sharedUpper = isUpperReturn && upperSupport;
-    const body = attached ? badge : sharedUpper ? upperSupport : world.createRigidBody(desc);
-    const toBadge = (point) => point.clone().sub(badgeOrigin).applyQuaternion(badgeInverse);
+    const body = attached
+      ? terminal || badge
+      : sharedUpper
+        ? upperSupport
+        : world.createRigidBody(desc);
+    const toAttachment = (point) =>
+      point
+        .clone()
+        .sub(terminalOrigin || badgeOrigin)
+        .applyQuaternion(badgeInverse);
     starts.push(
       attached
-        ? toBadge(points[i])
+        ? toAttachment(points[i])
         : sharedUpper
           ? points[i].clone().sub(supportOrigin)
           : new Vector3(0, -length / 2, 0),
     );
     ends.push(
       attached
-        ? toBadge(points[i + 1])
+        ? toAttachment(points[i + 1])
         : sharedUpper
           ? points[i + 1].clone().sub(supportOrigin)
           : new Vector3(0, length / 2, 0),
@@ -114,7 +152,7 @@ export function createLanyardPhysics({
       0,
     );
     if (attached) {
-      const localCenter = toBadge(center.clone().add(offset.applyQuaternion(rotation)));
+      const localCenter = toAttachment(center.clone().add(offset.applyQuaternion(rotation)));
       const localRotation = badgeInverse.clone().multiply(rotation);
       collider
         .setTranslation(localCenter.x, localCenter.y, localCenter.z)
@@ -131,8 +169,8 @@ export function createLanyardPhysics({
   const end = (i, sign) => (sign < 0 ? starts[i] : ends[i]);
   const joint = (a, b, pa, pb) =>
     world.createImpulseJoint(rapier.JointData.spherical(pa, pb), a, b, true);
-  // The end segments are part of the badge rigid body. This preserves their
-  // exit frames without two nearly coincident fixed joints overconstraining it.
+  // Both end segments share one attachment body. This preserves their exit
+  // frames without two nearly coincident fixed joints overconstraining it.
   for (let i = 1; i < segmentCount; i++) {
     if (i !== segmentCount / 2) {
       const a = bodies[i - 1];
@@ -169,8 +207,10 @@ export function createLanyardPhysics({
   const pointOn = (body, local, out) =>
     out.copy(local).applyQuaternion(body.rotation()).add(body.translation());
   const temp = new Vector3();
+  const terminalForward = new Vector3();
+  const badgeForward = new Vector3();
   function sample() {
-    const result = [pointOn(badge, joins[0], new Vector3())];
+    const result = [pointOn(terminal || badge, terminalJoins?.[0] || joins[0], new Vector3())];
     for (let i = 1; i < segmentCount; i++) {
       if (i === segmentCount / 2)
         result.push(new Vector3().copy((upperSupport || anchor).translation()));
@@ -183,7 +223,7 @@ export function createLanyardPhysics({
             .multiplyScalar(0.5),
         );
     }
-    result.push(pointOn(badge, joins[1], new Vector3()));
+    result.push(pointOn(terminal || badge, terminalJoins?.[1] || joins[1], new Vector3()));
     return result;
   }
   const supports = upperSupport ? [anchor] : [anchor, bodies[7], bodies[8]];
@@ -197,8 +237,37 @@ export function createLanyardPhysics({
   return {
     bodies,
     upperSupport,
+    terminal,
     halfLengths,
     sample,
+    advanceTerminalOrientation: (dt) => {
+      if (!terminal) return;
+      terminalForward.set(0, 0, 1).applyQuaternion(terminal.rotation());
+      badgeForward.set(0, 0, 1).applyQuaternion(badge.rotation());
+      if (
+        terminalForward.x ** 2 + terminalForward.z ** 2 < 1e-4 ||
+        badgeForward.x ** 2 + badgeForward.z ** 2 < 1e-4
+      )
+        return;
+      const difference =
+        Math.atan2(terminalForward.x, terminalForward.z) -
+        Math.atan2(badgeForward.x, badgeForward.z);
+      // A periodic torsional spring has no discontinuity across ±π.
+      const error = Math.sin(difference);
+      const relativeVelocity = badge.angvel().y - terminal.angvel().y;
+      const torque = Math.max(
+        -terminalMotion.maxTorque,
+        Math.min(
+          terminalMotion.maxTorque,
+          error * terminalMotion.torsionStiffness -
+            relativeVelocity * terminalMotion.torsionDamping,
+        ),
+      );
+      if (Math.abs(torque) > 1e-4) {
+        badge.applyTorqueImpulse({ x: 0, y: torque * dt, z: 0 }, true);
+        terminal.applyTorqueImpulse({ x: 0, y: -torque * dt, z: 0 }, true);
+      }
+    },
     advanceEntrance: (dt) => {
       const descentDuration = 1.15;
       const recoveryDuration = 0.65;
@@ -234,6 +303,7 @@ export function createLanyardPhysics({
       }
       attachedColliders.forEach((collider) => world.removeCollider(collider, true));
       new Set(bodies.slice(1, -1)).forEach((body) => world.removeRigidBody(body));
+      if (terminal) world.removeRigidBody(terminal);
     },
   };
 }

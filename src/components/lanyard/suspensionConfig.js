@@ -12,3 +12,14 @@ export const badgeMotion = Object.freeze({
   linearDamping: 1,
   angularDamping: 1.6,
 });
+
+// Tuned for the current scene units and badge mass, not measured material values.
+export const terminalMotion = Object.freeze({
+  mass: 0.15,
+  inertia: 0.003,
+  linearDamping: 1.5,
+  angularDamping: 2,
+  torsionStiffness: 0.06,
+  torsionDamping: 0.025,
+  maxTorque: 0.08,
+});

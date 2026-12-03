@@ -62,6 +62,9 @@ function useModel() {
       if (!node) throw new Error(`Falta ${name}`);
       return model.worldToLocal(node.getWorldPosition(new THREE.Vector3())).toArray();
     });
+    const centerJoin = model.getObjectByName('Strap_Join');
+    if (!centerJoin) throw new Error('Falta Strap_Join');
+    const terminalJoin = model.worldToLocal(centerJoin.getWorldPosition(new THREE.Vector3()));
     const card = model.getObjectByName('SM_Card');
     const core = model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('SM_Core.001'));
     if (!card || !core) throw new Error('Falta tarjeta o pivote');
@@ -74,6 +77,7 @@ function useModel() {
       support,
       release: createReleasePose(support, -0.48, entranceHeight),
       joins,
+      terminalJoin,
       core,
       coreRotation: core.quaternion.clone(),
       boxCenter,
@@ -149,6 +153,7 @@ function Badge({ flipped, onFlip, reduced }) {
       joins: data.joins.map((value) => new THREE.Vector3().fromArray(value)),
       entranceHeight,
       upperElastic: true,
+      terminalJoin: data.terminalJoin,
     });
     chain.current = physics;
     return () => {
@@ -169,6 +174,7 @@ function Badge({ flipped, onFlip, reduced }) {
   }, [canvas]);
   useBeforePhysicsStep(() => {
     chain.current?.advanceEntrance(1 / 60);
+    chain.current?.advanceTerminalOrientation(1 / 60);
     if (drag.current && badge.current && !reduced) {
       applyDrag(badge.current, drag.current.local, scratch.target, 1 / 60, drag.current.maxY);
     }

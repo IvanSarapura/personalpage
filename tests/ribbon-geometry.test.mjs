@@ -299,6 +299,7 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
       support.z,
     ),
   );
+  const commonJoin = scene.getObjectByName('Strap_Join').getWorldPosition(new THREE.Vector3());
   const chain = createLanyardPhysics({
     world,
     rapier: RAPIER,
@@ -308,6 +309,7 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
     joins,
     entranceHeight,
     upperElastic: true,
+    terminalJoin: commonJoin,
   });
   assert.ok(
     badge.linearDamping() < badgeMotion.linearDamping &&
@@ -321,6 +323,8 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   let maxLengthError = 0;
   let supportDropAtHalfSecond = 0;
   let maxUpperLength = 0;
+  let maxJointError = 0;
+  let maxEndpointGap = 0;
   const initialForward = new THREE.Vector3(0, 0, 1).applyQuaternion(pose.rotation);
   let maxForwardChange = 0;
   let visibleForwardChange = 0;
@@ -328,6 +332,7 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   const lengthAtRest = chain.halfLengths.reduce((sum, half) => sum + half * 2, 0);
   for (let i = 0; i < 480; i++) {
     chain.advanceEntrance(1 / 60);
+    chain.advanceTerminalOrientation(1 / 60);
     world.step();
     const position = badge.translation();
     const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(badge.rotation());
@@ -349,6 +354,21 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
     minimumY = Math.min(minimumY, position.y);
     if (i >= 90) maximumLateralMotion = Math.max(maximumLateralMotion, Math.abs(position.x));
     const sample = chain.sample();
+    const jointWorld = commonJoin
+      .clone()
+      .applyQuaternion(badge.rotation())
+      .add(badge.translation());
+    maxJointError = Math.max(maxJointError, jointWorld.distanceTo(chain.terminal.translation()));
+    for (let end = 0; end < 2; end++) {
+      const badgeEndpoint = joins[end]
+        .clone()
+        .applyQuaternion(badge.rotation())
+        .add(badge.translation());
+      maxEndpointGap = Math.max(
+        maxEndpointGap,
+        badgeEndpoint.distanceTo(sample[end === 0 ? 0 : 16]),
+      );
+    }
     const length = sample
       .slice(1)
       .reduce((sum, point, index) => sum + point.distanceTo(sample[index]), 0);
@@ -390,6 +410,8 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
     'badge should swing back left',
   );
   assert.ok(maxLengthError < 0.08, `entrance length error ${maxLengthError}`);
+  assert.ok(maxJointError < 0.001, `spherical anchor error ${maxJointError}`);
+  assert.ok(maxEndpointGap < 0.00104, `terminal endpoint gap ${maxEndpointGap}`);
   assert.ok(Math.abs(badge.linearDamping() - badgeMotion.linearDamping) < 1e-5);
   assert.ok(Math.abs(badge.angularDamping() - badgeMotion.angularDamping) < 1e-5);
   chain.dispose();
@@ -471,6 +493,7 @@ test('dragging during entrance remains bounded and recovers', async () => {
       joins,
       entranceHeight: 2.2,
       upperElastic: true,
+      terminalJoin: scene.getObjectByName('Strap_Join').getWorldPosition(new THREE.Vector3()),
     });
     const drag = createDragController(ribbon.restLength * 0.26);
     const grab = new THREE.Vector3(0, 0.5, 0);
@@ -478,6 +501,7 @@ test('dragging during entrance remains bounded and recovers', async () => {
     let maxDistance = 0;
     for (let i = 0; i < 600; i++) {
       chain.advanceEntrance(1 / 60);
+      chain.advanceTerminalOrientation(1 / 60);
       if (i >= 25 && i < 100) drag(badge, grab, target, 1 / 60, grab.y + 0.15);
       world.step();
       const speed = new THREE.Vector3().copy(badge.linvel()).length();
@@ -541,14 +565,19 @@ test('lateral drags swing back and settle in both directions', async () => {
       points,
       joins,
       upperElastic: true,
+      terminalJoin: scene.getObjectByName('Strap_Join').getWorldPosition(new THREE.Vector3()),
     });
     const drag = createDragController(ribbon.restLength * 0.26);
     const grab = center.clone();
-    for (let i = 0; i < 240; i++) world.step();
+    for (let i = 0; i < 240; i++) {
+      chain.advanceTerminalOrientation(1 / 60);
+      world.step();
+    }
     const rest = badge.translation().x;
     const target = grab.clone().add(new THREE.Vector3(direction * 0.6, 0, 0));
     for (let i = 0; i < 90; i++) {
       drag(badge, grab, target, 1 / 60, grab.y + 0.15);
+      chain.advanceTerminalOrientation(1 / 60);
       world.step();
     }
     const released = badge.translation().x;
@@ -557,6 +586,7 @@ test('lateral drags swing back and settle in both directions', async () => {
     let maxAngle = 0;
     let maxSuspensionLength = 0;
     for (let i = 0; i < 360; i++) {
+      chain.advanceTerminalOrientation(1 / 60);
       world.step();
       const pos = badge.translation();
       const speed = new THREE.Vector3().copy(badge.linvel()).length();
@@ -586,6 +616,143 @@ test('lateral drags swing back and settle in both directions', async () => {
     ribbon.dispose();
     world.free();
   }
+});
+
+test('flipping the card pivot does not move the strap anchors', async () => {
+  const scene = await referenceScene();
+  const core = scene.getObjectByName('SM_Core.001');
+  const nodes = ['Strap_Join', 'Strap_Join_Front', 'Strap_Join_Back'].map((name) =>
+    scene.getObjectByName(name),
+  );
+  const rest = nodes.map((node) => node.getWorldPosition(new THREE.Vector3()));
+  const base = core.quaternion.clone();
+  for (const angle of [-Math.PI / 2, -Math.PI]) {
+    core.quaternion
+      .copy(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle))
+      .multiply(base);
+    scene.updateMatrixWorld(true);
+    nodes.forEach((node, i) =>
+      assert.ok(node.getWorldPosition(new THREE.Vector3()).distanceTo(rest[i]) < 1e-7),
+    );
+  }
+});
+
+test('common terminal joint rotates, reconnects and remains stable', async () => {
+  await RAPIER.init();
+  const scene = await referenceScene();
+  const ribbon = createRibbonFromReference(scene);
+  const points = Array.from({ length: 17 }, (_, i) =>
+    ribbon.root.localToWorld(ribbon.centers[i * 11].clone()),
+  );
+  const joins = ['Strap_Join_Front', 'Strap_Join_Back'].map((name) =>
+    scene.getObjectByName(name).getWorldPosition(new THREE.Vector3()),
+  );
+  const terminalJoin = scene.getObjectByName('Strap_Join').getWorldPosition(new THREE.Vector3());
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  world.timestep = 1 / 60;
+  const badge = world.createRigidBody(
+    RAPIER.RigidBodyDesc.dynamic()
+      .setLinearDamping(badgeMotion.linearDamping)
+      .setAngularDamping(badgeMotion.angularDamping),
+  );
+  const bounds = new THREE.Box3().setFromObject(scene.getObjectByName('SM_Card'));
+  const size = bounds.getSize(new THREE.Vector3());
+  const center = bounds.getCenter(new THREE.Vector3());
+  world.createCollider(
+    RAPIER.ColliderDesc.cuboid(size.x / 2, size.y / 2, Math.max(size.z / 2, 0.01))
+      .setTranslation(center.x, center.y, center.z)
+      .setMass(1),
+    badge,
+  );
+  const anchor = world.createRigidBody(
+    RAPIER.RigidBodyDesc.fixed().setTranslation(points[8].x, points[8].y, points[8].z),
+  );
+  const chain = createLanyardPhysics({
+    world,
+    rapier: RAPIER,
+    badge,
+    anchor,
+    points,
+    joins,
+    upperElastic: true,
+    terminalJoin,
+  });
+  const terminalBadgeJoints = [];
+  world.impulseJoints.forEach((joint) => {
+    if (joint.body1().handle === chain.terminal.handle && joint.body2().handle === badge.handle)
+      terminalBadgeJoints.push(joint);
+  });
+  assert.equal(terminalBadgeJoints.length, 1, 'a single joint must connect the terminal and badge');
+  assert.equal(terminalBadgeJoints[0].contactsEnabled(), false);
+  const drag = createDragController(ribbon.restLength * 0.26);
+  for (let i = 0; i < 240; i++) world.step();
+  badge.applyTorqueImpulse({ x: 0.003, y: 0.06, z: 0.003 }, true);
+  let maximumRelative = 0;
+  let maxGap = 0;
+  let maxSpeed = 0;
+  let maxDistance = 0;
+  let maxAngularSpeed = 0;
+  const relativeAxes = new THREE.Vector3();
+  for (let i = 0; i < 1200; i++) {
+    if (i >= 360 && i < 720)
+      drag(badge, center, new THREE.Vector3(i < 540 ? 5 : -5, -2, 0), 1 / 60, center.y + 0.15);
+    chain.advanceTerminalOrientation(1 / 60);
+    world.step();
+    const terminalRotation = new THREE.Quaternion().copy(chain.terminal.rotation());
+    const badgeRotation = new THREE.Quaternion().copy(badge.rotation());
+    maximumRelative = Math.max(maximumRelative, terminalRotation.angleTo(badgeRotation));
+    const relativeRotation = terminalRotation.clone().invert().multiply(badgeRotation);
+    relativeAxes.x = Math.max(relativeAxes.x, Math.abs(relativeRotation.x));
+    relativeAxes.y = Math.max(relativeAxes.y, Math.abs(relativeRotation.y));
+    relativeAxes.z = Math.max(relativeAxes.z, Math.abs(relativeRotation.z));
+    for (const join of joins) {
+      const endpointTerminal = join
+        .clone()
+        .sub(terminalJoin)
+        .applyQuaternion(terminalRotation)
+        .add(chain.terminal.translation());
+      const endpointBadge = join.clone().applyQuaternion(badgeRotation).add(badge.translation());
+      maxGap = Math.max(maxGap, endpointTerminal.distanceTo(endpointBadge));
+    }
+    const speed = new THREE.Vector3().copy(badge.linvel()).length();
+    const distance = new THREE.Vector3().copy(badge.translation()).length();
+    assert.ok(Number.isFinite(speed) && Number.isFinite(distance), `invalid state at ${i}`);
+    maxSpeed = Math.max(maxSpeed, speed);
+    maxDistance = Math.max(maxDistance, distance);
+    const angularSpeed = new THREE.Vector3().copy(badge.angvel()).length();
+    assert.ok(Number.isFinite(angularSpeed));
+    maxAngularSpeed = Math.max(maxAngularSpeed, angularSpeed);
+    if (i === 359) assert.ok(new THREE.Vector3(0, 0, 1).applyQuaternion(badge.rotation()).z > 0.99);
+    if (distance > 5) break;
+  }
+  console.log(
+    `Terminal: relative ${maximumRelative.toFixed(3)}, gap ${maxGap.toFixed(5)}, speed ${maxSpeed.toFixed(3)}, angular ${maxAngularSpeed.toFixed(3)}, distance ${maxDistance.toFixed(3)}, forward ${new THREE.Vector3(
+      0,
+      0,
+      1,
+    )
+      .applyQuaternion(badge.rotation())
+      .toArray()
+      .map((x) => x.toFixed(3))}`,
+  );
+  assert.ok(maximumRelative > 0.1, 'joint should provide rotation');
+  assert.ok(
+    relativeAxes.x > 0.01 && relativeAxes.y > 0.01 && relativeAxes.z > 0.01,
+    'joint should permit rotation on all three axes',
+  );
+  console.log(
+    `Terminal relative axis components ${relativeAxes.toArray().map((x) => x.toFixed(4))}`,
+  );
+  assert.ok(maxGap < 0.00104, `terminal edge gap ${maxGap}`);
+  assert.ok(maxSpeed < 5 && maxDistance < 2);
+  assert.ok(maxAngularSpeed < 15);
+  assert.ok(new THREE.Vector3(0, 0, 1).applyQuaternion(badge.rotation()).z > 0.99);
+  assert.ok(new THREE.Vector3().copy(badge.linvel()).length() < 0.1, 'badge should settle');
+  assert.ok(new THREE.Vector3().copy(badge.angvel()).length() < 0.1, 'badge should stop vibrating');
+  chain.dispose();
+  assert.equal(world.impulseJoints.len(), 0);
+  ribbon.dispose();
+  world.free();
 });
 
 test('upper suspension supports repeated pulls and recovers', async () => {
@@ -622,10 +789,14 @@ test('upper suspension supports repeated pulls and recovers', async () => {
       joins,
       upperElastic: true,
       branchElastic,
+      terminalJoin: scene.getObjectByName('Strap_Join').getWorldPosition(new THREE.Vector3()),
     });
     const drag = createDragController(ribbon.restLength * 0.26);
     const grab = new THREE.Vector3(0, 0.5, 0);
-    for (let i = 0; i < 180; i++) world.step();
+    for (let i = 0; i < 180; i++) {
+      chain.advanceTerminalOrientation(1 / 60);
+      world.step();
+    }
     const rest = badge.translation().y;
     const supportRest = chain.upperSupport.translation().y;
     let peakSpeed = 0;
@@ -641,6 +812,7 @@ test('upper suspension supports repeated pulls and recovers', async () => {
             : new THREE.Vector3(i % 120 < 60 ? 5 : -5, i % 90 < 45 ? -5 : 2, 0);
         drag(badge, grab, target, 1 / 60, grab.y + 0.15);
       }
+      chain.advanceTerminalOrientation(1 / 60);
       world.step();
       const speed = new THREE.Vector3().copy(badge.linvel()).length();
       const distance = new THREE.Vector3().copy(badge.translation()).length();
