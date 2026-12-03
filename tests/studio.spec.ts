@@ -105,7 +105,7 @@ test('upward release and sustained downward and lateral pulls stay interactive',
   test.skip(!supportsWebGL, 'WebGL 2 is not available');
   const canvas = page.locator('canvas');
   await expect(canvas).toBeVisible();
-  await page.waitForTimeout(5000);
+  await page.waitForTimeout(9000);
   await page.mouse.move(720, 450);
   await page.mouse.down();
   await expect(canvas).toHaveCSS('cursor', 'grabbing');

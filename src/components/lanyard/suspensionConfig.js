@@ -9,8 +9,8 @@ export const suspension = Object.freeze({
 });
 
 export const badgeMotion = Object.freeze({
-  linearDamping: 1,
-  angularDamping: 1.6,
+  linearDamping: 0.8,
+  angularDamping: 1.4,
 });
 
 // Tuned for the current scene units and badge mass, not measured material values.

@@ -453,6 +453,8 @@ test('drag force remains limited by direction', () => {
     },
   };
   const step = 1 / 60;
+  drag(body, new THREE.Vector3(), new THREE.Vector3(0.1, 0, 0), step);
+  assert.ok(applied.x / step > 2.8, 'nearby pointer targets should respond promptly');
   for (const [target, limit] of [
     [new THREE.Vector3(10, 0, 0), 10],
     [new THREE.Vector3(0, 10, 0), 10],
@@ -628,7 +630,8 @@ test('lateral drags swing back and settle in both directions', async () => {
       `Lateral ${direction}: released ${released.toFixed(3)}, opposite ${opposite.toFixed(3)}, tilt ${maxAngle.toFixed(3)}, speed ${maxSpeed.toFixed(3)}, final ${(badge.translation().x - rest).toFixed(3)}`,
     );
     assert.ok(maxSpeed < 4 && Math.abs(badge.translation().x - rest) < 0.15);
-    assert.ok(opposite > 0.26, 'the badge should swing past its resting position');
+    assert.ok(opposite > 0.3, 'the released badge should retain a noticeable swing');
+    assert.ok(maxSpeed > 0.75, 'the released badge should respond promptly to gravity');
     assert.ok(maxAngle > 0.15, 'the badge should tilt during the swing');
     assert.ok(maxSuspensionLength < suspension.maxLength + 0.01);
     assert.ok(new THREE.Vector3(0, 0, 1).applyQuaternion(badge.rotation()).z > 0.95);
