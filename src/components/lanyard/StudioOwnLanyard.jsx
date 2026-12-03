@@ -46,6 +46,15 @@ function useModel() {
           const copy = material.clone();
           if (copy.isMeshPhysicalMaterial) copy.sheen = 0.08;
           if (copy.name === 'M_Strap_Fabric.001') copy.color.setRGB(0.006, 0.006, 0.007);
+          if (copy.name === 'M_Strap_EXPORT_Fabric') {
+            // Balance the curved hook fabric against the printed strap while
+            // retaining a subtle textile highlight.
+            copy.color.multiplyScalar(0.5);
+            if (copy.isMeshPhysicalMaterial) {
+              copy.specularIntensity *= 0.75;
+              copy.sheen = 0.06;
+            }
+          }
           fabricMaterials.set(material, copy);
         }
         return fabricMaterials.get(material);
