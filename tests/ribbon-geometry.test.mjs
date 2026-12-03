@@ -5,8 +5,11 @@ import * as THREE from 'three';
 import { createRibbonFromReference } from '../src/components/lanyard/ribbonGeometry.js';
 import { createLanyardPhysics } from '../src/components/lanyard/lanyardPhysics.js';
 import { createDragController } from '../src/components/lanyard/lanyardDrag.js';
-import { createReleasePose } from '../src/components/lanyard/releasePose.js';
-import { suspension } from '../src/components/lanyard/suspensionConfig.js';
+import {
+  createReleasePose,
+  entranceAngularVelocity,
+} from '../src/components/lanyard/releasePose.js';
+import { badgeMotion, suspension } from '../src/components/lanyard/suspensionConfig.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 async function referenceScene() {
@@ -131,7 +134,9 @@ test('Rapier chain stays finite and approximately preserves its path under impul
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = 1 / 60;
   const badge = world.createRigidBody(
-    RAPIER.RigidBodyDesc.dynamic().setLinearDamping(1.2).setAngularDamping(2),
+    RAPIER.RigidBodyDesc.dynamic()
+      .setLinearDamping(badgeMotion.linearDamping)
+      .setAngularDamping(badgeMotion.angularDamping),
   );
   world.createCollider(
     RAPIER.ColliderDesc.cuboid(0.15, 0.2, 0.01).setTranslation(0, 0.5, 0).setMass(1),
@@ -275,11 +280,16 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
     RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(pose.position.x, pose.position.y, pose.position.z)
       .setRotation(pose.rotation)
-      .setLinearDamping(1.2)
-      .setAngularDamping(2),
+      .setAngvel(new THREE.Vector3().fromArray(entranceAngularVelocity))
+      .setLinearDamping(badgeMotion.linearDamping)
+      .setAngularDamping(badgeMotion.angularDamping),
   );
+  const cardSize = cardBounds.getSize(new THREE.Vector3());
+  const cardCenter = cardBounds.getCenter(new THREE.Vector3());
   world.createCollider(
-    RAPIER.ColliderDesc.cuboid(0.15, 0.2, 0.01).setTranslation(0, 0.5, 0).setMass(1),
+    RAPIER.ColliderDesc.cuboid(cardSize.x / 2, cardSize.y / 2, Math.max(cardSize.z / 2, 0.01))
+      .setTranslation(cardCenter.x, cardCenter.y, cardCenter.z)
+      .setMass(1),
     badge,
   );
   const anchor = world.createRigidBody(
@@ -299,7 +309,10 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
     entranceHeight,
     upperElastic: true,
   });
-  assert.ok(badge.linearDamping() < 1.2 && badge.angularDamping() < 2);
+  assert.ok(
+    badge.linearDamping() < badgeMotion.linearDamping &&
+      badge.angularDamping() < badgeMotion.angularDamping,
+  );
   let maximumSpeed = 0;
   let minimumY = Infinity;
   const initialX = badge.translation().x;
@@ -308,12 +321,19 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   let maxLengthError = 0;
   let supportDropAtHalfSecond = 0;
   let maxUpperLength = 0;
+  const initialForward = new THREE.Vector3(0, 0, 1).applyQuaternion(pose.rotation);
+  let maxForwardChange = 0;
+  let visibleForwardChange = 0;
   const trajectory = [];
   const lengthAtRest = chain.halfLengths.reduce((sum, half) => sum + half * 2, 0);
   for (let i = 0; i < 480; i++) {
     chain.advanceEntrance(1 / 60);
     world.step();
     const position = badge.translation();
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(badge.rotation());
+    maxForwardChange = Math.max(maxForwardChange, forward.distanceTo(initialForward));
+    if (i >= 30)
+      visibleForwardChange = Math.max(visibleForwardChange, forward.distanceTo(initialForward));
     if (i === 29) supportDropAtHalfSecond = support.y + entranceHeight - anchor.translation().y;
     const upperAnchor = new THREE.Vector3()
       .copy(anchor.translation())
@@ -355,6 +375,12 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   assert.ok(minimumY > -0.8);
   assert.ok(maximumLateralMotion > 0.005, 'entry should sway');
   assert.ok(reboundHeight > 0.08, 'the badge should rise after the downward overshoot');
+  const finalForward = new THREE.Vector3(0, 0, 1).applyQuaternion(badge.rotation());
+  console.log(
+    `Entrance: max forward change ${maxForwardChange.toFixed(3)}, after half second ${visibleForwardChange.toFixed(3)}, final ${finalForward.toArray().map((n) => n.toFixed(3))}`,
+  );
+  assert.ok(visibleForwardChange > 0.1, 'badge should rotate during its visible entrance');
+  assert.ok(finalForward.z > 0.95, 'badge should settle approximately facing forward');
   assert.ok(
     trajectory.slice(90).some((point) => point.x > 0.1),
     'badge should swing right',
@@ -364,8 +390,8 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
     'badge should swing back left',
   );
   assert.ok(maxLengthError < 0.08, `entrance length error ${maxLengthError}`);
-  assert.ok(Math.abs(badge.linearDamping() - 1.2) < 1e-5);
-  assert.ok(Math.abs(badge.angularDamping() - 2) < 1e-5);
+  assert.ok(Math.abs(badge.linearDamping() - badgeMotion.linearDamping) < 1e-5);
+  assert.ok(Math.abs(badge.angularDamping() - badgeMotion.angularDamping) < 1e-5);
   chain.dispose();
   ribbon.dispose();
   world.free();
@@ -416,11 +442,17 @@ test('dragging during entrance remains bounded and recovers', async () => {
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(pose.position.x, pose.position.y, pose.position.z)
         .setRotation(pose.rotation)
-        .setLinearDamping(1.2)
-        .setAngularDamping(2),
+        .setAngvel(new THREE.Vector3().fromArray(entranceAngularVelocity))
+        .setLinearDamping(badgeMotion.linearDamping)
+        .setAngularDamping(badgeMotion.angularDamping),
     );
+    const bounds = new THREE.Box3().setFromObject(scene.getObjectByName('SM_Card'));
+    const cardSize = bounds.getSize(new THREE.Vector3());
+    const cardCenter = bounds.getCenter(new THREE.Vector3());
     world.createCollider(
-      RAPIER.ColliderDesc.cuboid(0.15, 0.2, 0.01).setTranslation(0, 0.5, 0).setMass(1),
+      RAPIER.ColliderDesc.cuboid(cardSize.x / 2, cardSize.y / 2, Math.max(cardSize.z / 2, 0.01))
+        .setTranslation(cardCenter.x, cardCenter.y, cardCenter.z)
+        .setMass(1),
       badge,
     );
     const anchor = world.createRigidBody(
@@ -471,6 +503,91 @@ test('dragging during entrance remains bounded and recovers', async () => {
   }
 });
 
+test('lateral drags swing back and settle in both directions', async () => {
+  await RAPIER.init();
+  for (const direction of [-1, 1]) {
+    const scene = await referenceScene();
+    const ribbon = createRibbonFromReference(scene);
+    const points = Array.from({ length: 17 }, (_, i) =>
+      ribbon.root.localToWorld(ribbon.centers[i * 11].clone()),
+    );
+    const joins = ['Strap_Join_Front', 'Strap_Join_Back'].map((name) =>
+      scene.getObjectByName(name).getWorldPosition(new THREE.Vector3()),
+    );
+    const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    world.timestep = 1 / 60;
+    const badge = world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setLinearDamping(badgeMotion.linearDamping)
+        .setAngularDamping(badgeMotion.angularDamping),
+    );
+    const bounds = new THREE.Box3().setFromObject(scene.getObjectByName('SM_Card'));
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(size.x / 2, size.y / 2, Math.max(size.z / 2, 0.01))
+        .setTranslation(center.x, center.y, center.z)
+        .setMass(1),
+      badge,
+    );
+    const anchor = world.createRigidBody(
+      RAPIER.RigidBodyDesc.fixed().setTranslation(points[8].x, points[8].y, points[8].z),
+    );
+    const chain = createLanyardPhysics({
+      world,
+      rapier: RAPIER,
+      badge,
+      anchor,
+      points,
+      joins,
+      upperElastic: true,
+    });
+    const drag = createDragController(ribbon.restLength * 0.26);
+    const grab = center.clone();
+    for (let i = 0; i < 240; i++) world.step();
+    const rest = badge.translation().x;
+    const target = grab.clone().add(new THREE.Vector3(direction * 0.6, 0, 0));
+    for (let i = 0; i < 90; i++) {
+      drag(badge, grab, target, 1 / 60, grab.y + 0.15);
+      world.step();
+    }
+    const released = badge.translation().x;
+    let opposite = 0;
+    let maxSpeed = 0;
+    let maxAngle = 0;
+    let maxSuspensionLength = 0;
+    for (let i = 0; i < 360; i++) {
+      world.step();
+      const pos = badge.translation();
+      const speed = new THREE.Vector3().copy(badge.linvel()).length();
+      const tilt = new THREE.Vector3(0, 1, 0).applyQuaternion(badge.rotation());
+      assert.ok(Number.isFinite(speed) && Number.isFinite(pos.x));
+      opposite = Math.max(opposite, -direction * (pos.x - rest));
+      maxSpeed = Math.max(maxSpeed, speed);
+      maxAngle = Math.max(maxAngle, Math.abs(tilt.x));
+      const top = new THREE.Vector3()
+        .copy(anchor.translation())
+        .add(new THREE.Vector3(0, suspension.restLength, 0));
+      maxSuspensionLength = Math.max(
+        maxSuspensionLength,
+        top.distanceTo(chain.upperSupport.translation()),
+      );
+    }
+    console.log(
+      `Lateral ${direction}: released ${released.toFixed(3)}, opposite ${opposite.toFixed(3)}, tilt ${maxAngle.toFixed(3)}, speed ${maxSpeed.toFixed(3)}, final ${(badge.translation().x - rest).toFixed(3)}`,
+    );
+    assert.ok(maxSpeed < 4 && Math.abs(badge.translation().x - rest) < 0.15);
+    assert.ok(opposite > 0.26, 'the badge should swing past its resting position');
+    assert.ok(maxAngle > 0.15, 'the badge should tilt during the swing');
+    assert.ok(maxSuspensionLength < suspension.maxLength + 0.01);
+    assert.ok(new THREE.Vector3(0, 0, 1).applyQuaternion(badge.rotation()).z > 0.95);
+    chain.dispose();
+    assert.equal(world.impulseJoints.len(), 0);
+    ribbon.dispose();
+    world.free();
+  }
+});
+
 test('upper suspension supports repeated pulls and recovers', async () => {
   await RAPIER.init();
   for (const branchElastic of [true, false]) {
@@ -485,7 +602,9 @@ test('upper suspension supports repeated pulls and recovers', async () => {
     const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     world.timestep = 1 / 60;
     const badge = world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic().setLinearDamping(1.2).setAngularDamping(2),
+      RAPIER.RigidBodyDesc.dynamic()
+        .setLinearDamping(badgeMotion.linearDamping)
+        .setAngularDamping(badgeMotion.angularDamping),
     );
     world.createCollider(
       RAPIER.ColliderDesc.cuboid(0.15, 0.2, 0.01).setTranslation(0, 0.5, 0).setMass(1),
@@ -590,7 +709,9 @@ test('downward pull and release remain bounded', async () => {
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = 1 / 60;
   const badge = world.createRigidBody(
-    RAPIER.RigidBodyDesc.dynamic().setLinearDamping(1.2).setAngularDamping(2),
+    RAPIER.RigidBodyDesc.dynamic()
+      .setLinearDamping(badgeMotion.linearDamping)
+      .setAngularDamping(badgeMotion.angularDamping),
   );
   world.createCollider(
     RAPIER.ColliderDesc.cuboid(0.15, 0.2, 0.01).setTranslation(0, 0.5, 0).setMass(1),
@@ -645,7 +766,9 @@ test('upward and lateral pulls stay bounded and the assembly recovers', async ()
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = 1 / 60;
   const badge = world.createRigidBody(
-    RAPIER.RigidBodyDesc.dynamic().setLinearDamping(1.2).setAngularDamping(2),
+    RAPIER.RigidBodyDesc.dynamic()
+      .setLinearDamping(badgeMotion.linearDamping)
+      .setAngularDamping(badgeMotion.angularDamping),
   );
   world.createCollider(
     RAPIER.ColliderDesc.cuboid(0.15, 0.2, 0.01).setTranslation(0, 0.5, 0).setMass(1),

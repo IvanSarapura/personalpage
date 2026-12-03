@@ -7,3 +7,8 @@ export const suspension = Object.freeze({
   mass: 0.15,
   linearDamping: 2,
 });
+
+export const badgeMotion = Object.freeze({
+  linearDamping: 1,
+  angularDamping: 1.6,
+});

@@ -12,8 +12,8 @@ import {
 import { createRibbonFromReference } from './ribbonGeometry.js';
 import { createLanyardPhysics } from './lanyardPhysics.js';
 import { createDragController } from './lanyardDrag.js';
-import { createReleasePose } from './releasePose.js';
-import { suspension } from './suspensionConfig.js';
+import { createReleasePose, entranceAngularVelocity } from './releasePose.js';
+import { badgeMotion, suspension } from './suspensionConfig.js';
 
 const modelUrl = `${import.meta.env.BASE_URL}lanyard/models/Lanyard_Reference.glb`;
 const entranceHeight = 2.2;
@@ -229,8 +229,9 @@ function Badge({ flipped, onFlip, reduced }) {
         position={reduced ? [0, 0, 0] : data.release.position.toArray()}
         quaternion={reduced ? [0, 0, 0, 1] : data.release.rotation.toArray()}
         colliders={false}
-        linearDamping={1.2}
-        angularDamping={2}
+        linearDamping={badgeMotion.linearDamping}
+        angularDamping={badgeMotion.angularDamping}
+        angularVelocity={reduced ? [0, 0, 0] : entranceAngularVelocity}
       >
         <CuboidCollider
           args={[data.boxSize.x / 2, data.boxSize.y / 2, Math.max(data.boxSize.z / 2, 0.01)]}
