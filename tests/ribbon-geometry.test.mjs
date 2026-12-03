@@ -242,7 +242,7 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   const ribbon = createRibbonFromReference(scene);
   const support = ribbon.root.localToWorld(ribbon.centers[88].clone());
   const entranceHeight = 2.2;
-  const pose = createReleasePose(support, -0.38, entranceHeight);
+  const pose = createReleasePose(support, -0.48, entranceHeight);
   const camera = new THREE.PerspectiveCamera(22, 1, 0.1, 100);
   camera.position.set(0, 1.55, 5);
   camera.lookAt(0, 0.5, 0);
@@ -303,11 +303,13 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   const initialY = badge.translation().y;
   let maximumLateralMotion = 0;
   let maxLengthError = 0;
+  const trajectory = [];
   const lengthAtRest = chain.halfLengths.reduce((sum, half) => sum + half * 2, 0);
   for (let i = 0; i < 480; i++) {
     chain.advanceEntrance(1 / 60);
     world.step();
     const position = badge.translation();
+    trajectory.push({ x: position.x, y: position.y });
     const speed = new THREE.Vector3().copy(badge.linvel()).length();
     assert.ok(Number.isFinite(position.y) && Number.isFinite(speed), `non-finite state at ${i}`);
     maximumSpeed = Math.max(maximumSpeed, speed);
@@ -322,6 +324,9 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   console.log(
     `Entrance: initial X ${initialX.toFixed(3)}, final X ${badge.translation().x.toFixed(3)}, minimum Y ${minimumY.toFixed(3)}, final Y ${badge.translation().y.toFixed(3)}, lateral ${maximumLateralMotion.toFixed(3)}, peak speed ${maximumSpeed.toFixed(3)}`,
   );
+  const lowestIndex = trajectory.findIndex((point) => point.y === minimumY);
+  const reboundHeight =
+    Math.max(...trajectory.slice(lowestIndex).map((point) => point.y)) - minimumY;
   assert.ok(Math.abs(anchor.translation().y - support.y) < 1e-4);
   assert.ok(minimumY < initialY - 1.5, 'the badge should enter from above');
   assert.ok(
@@ -331,6 +336,15 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
   assert.ok(maximumSpeed < 6);
   assert.ok(minimumY > -0.8);
   assert.ok(maximumLateralMotion > 0.005, 'entry should sway');
+  assert.ok(reboundHeight > 0.08, 'the badge should rise after the downward overshoot');
+  assert.ok(
+    trajectory.slice(90).some((point) => point.x > 0.1),
+    'badge should swing right',
+  );
+  assert.ok(
+    trajectory.slice(90).some((point) => point.x < -0.1),
+    'badge should swing back left',
+  );
   assert.ok(maxLengthError < 0.02, `entrance length error ${maxLengthError}`);
   chain.dispose();
   ribbon.dispose();

@@ -113,10 +113,17 @@ export function createLanyardPhysics({
     halfLengths,
     sample,
     advanceEntrance: (dt) => {
-      if (!entranceHeight || entranceTime >= 1.7) return;
-      entranceTime = Math.min(1.7, entranceTime + dt);
-      const t = entranceTime / 1.7;
-      const progress = t * t * t * (t * (t * 6 - 15) + 10);
+      const descentDuration = 1.35;
+      const recoveryDuration = 0.65;
+      if (!entranceHeight || entranceTime >= descentDuration + recoveryDuration) return;
+      entranceTime = Math.min(descentDuration + recoveryDuration, entranceTime + dt);
+      const smooth = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+      // The support yields slightly below its final height and returns; the
+      // dynamic badge responds through the joints instead of being animated.
+      const progress =
+        entranceTime <= descentDuration
+          ? 1.06 * smooth(entranceTime / descentDuration)
+          : 1.06 - 0.06 * smooth((entranceTime - descentDuration) / recoveryDuration);
       supports.forEach((body, i) => {
         const start = supportStarts[i];
         body.setNextKinematicTranslation({

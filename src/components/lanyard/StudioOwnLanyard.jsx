@@ -71,7 +71,7 @@ function useModel() {
       model,
       ribbon,
       support,
-      release: createReleasePose(support, -0.38, entranceHeight),
+      release: createReleasePose(support, -0.48, entranceHeight),
       joins,
       core,
       coreRotation: core.quaternion.clone(),
