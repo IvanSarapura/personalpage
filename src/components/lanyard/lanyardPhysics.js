@@ -2,15 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 
 // Sixteen rigid segments keep their own lengths; spherical joints allow bending.
 // Two fixed segments retain the curved upper return and separate the branches.
-export function createLanyardPhysics({
-  world,
-  rapier,
-  badge,
-  anchor,
-  points,
-  joins,
-  entranceHeight = 0,
-}) {
+export function createLanyardPhysics({ world, rapier, badge, anchor, points, joins }) {
   const segmentCount = 16;
   if (points.length !== segmentCount + 1) throw new Error('Se requieren 17 puntos físicos');
   const bodies = [];
@@ -31,13 +23,7 @@ export function createLanyardPhysics({
       .add(points[i + 1])
       .multiplyScalar(0.5);
     const isUpperReturn = i === 7 || i === 8;
-    const desc = (
-      isUpperReturn
-        ? entranceHeight > 0
-          ? rapier.RigidBodyDesc.kinematicPositionBased()
-          : rapier.RigidBodyDesc.fixed()
-        : rapier.RigidBodyDesc.dynamic()
-    )
+    const desc = (isUpperReturn ? rapier.RigidBodyDesc.fixed() : rapier.RigidBodyDesc.dynamic())
       .setTranslation(center.x, center.y, center.z)
       .setRotation(rotation)
       .setLinearDamping(1.5)
@@ -89,23 +75,6 @@ export function createLanyardPhysics({
   const pointOn = (body, local, out) =>
     out.copy(local).applyQuaternion(body.rotation()).add(body.translation());
   const temp = new Vector3();
-  const supportBodies = [anchor, bodies[7], bodies[8]];
-  const supportStarts = supportBodies.map((body) => new Vector3().copy(body.translation()));
-  let entranceTime = 0;
-  function advanceEntrance(dt) {
-    if (entranceHeight <= 0 || entranceTime >= 1.5) return;
-    entranceTime = Math.min(1.5, entranceTime + dt);
-    const t = entranceTime / 1.5;
-    const smooth = t * t * t * (t * (t * 6 - 15) + 10);
-    supportBodies.forEach((body, i) => {
-      const start = supportStarts[i];
-      body.setNextKinematicTranslation({
-        x: start.x,
-        y: start.y - entranceHeight * smooth,
-        z: start.z,
-      });
-    });
-  }
   function sample() {
     const result = [pointOn(badge, joins[0], new Vector3())];
     for (let i = 1; i < segmentCount; i++) {
@@ -126,7 +95,6 @@ export function createLanyardPhysics({
     bodies,
     halfLengths,
     sample,
-    advanceEntrance,
     dispose: () => {
       attachedColliders.forEach((collider) => world.removeCollider(collider, true));
       bodies.slice(1, -1).forEach((body) => world.removeRigidBody(body));

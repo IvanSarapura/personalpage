@@ -12,9 +12,9 @@ import {
 import { createRibbonFromReference } from './ribbonGeometry.js';
 import { createLanyardPhysics } from './lanyardPhysics.js';
 import { createDragController } from './lanyardDrag.js';
+import { createReleasePose } from './releasePose.js';
 
 const modelUrl = `${import.meta.env.BASE_URL}lanyard/models/Lanyard_Reference.glb`;
-const entranceHeight = 2;
 
 class SceneError extends Component {
   state = { failed: false };
@@ -70,6 +70,7 @@ function useModel() {
       model,
       ribbon,
       support,
+      release: createReleasePose(support),
       joins,
       core,
       coreRotation: core.quaternion.clone(),
@@ -123,7 +124,6 @@ function Badge({ flipped, onFlip, reduced }) {
       anchor: anchor.current,
       points,
       joins: data.joins.map((value) => new THREE.Vector3().fromArray(value)),
-      entranceHeight,
     });
     chain.current = physics;
     return () => {
@@ -143,7 +143,6 @@ function Badge({ flipped, onFlip, reduced }) {
     };
   }, [canvas]);
   useBeforePhysicsStep(() => {
-    chain.current?.advanceEntrance(1 / 60);
     if (drag.current && badge.current && !reduced) {
       applyDrag(badge.current, drag.current.local, scratch.target, 1 / 60, drag.current.maxY);
     }
@@ -180,16 +179,12 @@ function Badge({ flipped, onFlip, reduced }) {
   };
   return (
     <>
-      <RigidBody
-        ref={anchor}
-        type={reduced ? 'fixed' : 'kinematicPosition'}
-        position={[data.support.x, data.support.y + (reduced ? 0 : entranceHeight), data.support.z]}
-        colliders={false}
-      />
+      <RigidBody ref={anchor} type="fixed" position={data.support.toArray()} colliders={false} />
       <RigidBody
         ref={badge}
         type={reduced ? 'fixed' : 'dynamic'}
-        position={[0, reduced ? 0 : entranceHeight, 0]}
+        position={reduced ? [0, 0, 0] : data.release.position.toArray()}
+        quaternion={reduced ? [0, 0, 0, 1] : data.release.rotation.toArray()}
         colliders={false}
         linearDamping={1.2}
         angularDamping={2}

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { createRibbonFromReference } from '../src/components/lanyard/ribbonGeometry.js';
 import { createLanyardPhysics } from '../src/components/lanyard/lanyardPhysics.js';
 import { createDragController } from '../src/components/lanyard/lanyardDrag.js';
+import { createReleasePose } from '../src/components/lanyard/releasePose.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 async function referenceScene() {
@@ -233,15 +234,17 @@ test('segment colliders contact the badge and the opposite branch but ignore the
   world.free();
 });
 
-test('entrance lowers the connected assembly and settles without numerical instability', async () => {
+test('gravity releases the displaced assembly into a bounded swing', async () => {
   await RAPIER.init();
   const scene = await referenceScene();
   const ribbon = createRibbonFromReference(scene);
-  const initialHeight = 2;
+  const support = ribbon.root.localToWorld(ribbon.centers[88].clone());
+  const pose = createReleasePose(support);
   const points = Array.from({ length: 17 }, (_, i) =>
     ribbon.root
       .localToWorld(ribbon.centers[i * 11].clone())
-      .add(new THREE.Vector3(0, initialHeight, 0)),
+      .applyQuaternion(pose.rotation)
+      .add(pose.position),
   );
   const joins = ['Strap_Join_Front', 'Strap_Join_Back'].map((name) =>
     scene.getObjectByName(name).getWorldPosition(new THREE.Vector3()),
@@ -250,7 +253,8 @@ test('entrance lowers the connected assembly and settles without numerical insta
   world.timestep = 1 / 60;
   const badge = world.createRigidBody(
     RAPIER.RigidBodyDesc.dynamic()
-      .setTranslation(0, initialHeight, 0)
+      .setTranslation(pose.position.x, pose.position.y, pose.position.z)
+      .setRotation(pose.rotation)
       .setLinearDamping(1.2)
       .setAngularDamping(2),
   );
@@ -259,11 +263,7 @@ test('entrance lowers the connected assembly and settles without numerical insta
     badge,
   );
   const anchor = world.createRigidBody(
-    RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
-      points[8].x,
-      points[8].y,
-      points[8].z,
-    ),
+    RAPIER.RigidBodyDesc.fixed().setTranslation(support.x, support.y, support.z),
   );
   const chain = createLanyardPhysics({
     world,
@@ -272,31 +272,40 @@ test('entrance lowers the connected assembly and settles without numerical insta
     anchor,
     points,
     joins,
-    entranceHeight: initialHeight,
   });
   let maximumSpeed = 0;
   let minimumY = Infinity;
+  const initialX = badge.translation().x;
+  const initialY = badge.translation().y;
+  let maximumLateralMotion = 0;
   let maxLengthError = 0;
   const lengthAtRest = chain.halfLengths.reduce((sum, half) => sum + half * 2, 0);
   for (let i = 0; i < 480; i++) {
-    chain.advanceEntrance(1 / 60);
     world.step();
     const position = badge.translation();
     const speed = new THREE.Vector3().copy(badge.linvel()).length();
     assert.ok(Number.isFinite(position.y) && Number.isFinite(speed), `non-finite state at ${i}`);
     maximumSpeed = Math.max(maximumSpeed, speed);
     minimumY = Math.min(minimumY, position.y);
+    if (i >= 90) maximumLateralMotion = Math.max(maximumLateralMotion, Math.abs(position.x));
     const sample = chain.sample();
-    const length = sample.slice(1).reduce((sum, point, index) => sum + point.distanceTo(sample[index]), 0);
+    const length = sample
+      .slice(1)
+      .reduce((sum, point, index) => sum + point.distanceTo(sample[index]), 0);
     maxLengthError = Math.max(maxLengthError, Math.abs(length - lengthAtRest) / lengthAtRest);
   }
   console.log(
-    `Entrance: minimum Y ${minimumY.toFixed(3)}, final Y ${badge.translation().y.toFixed(3)}, peak speed ${maximumSpeed.toFixed(3)}`,
+    `Entrance: initial X ${initialX.toFixed(3)}, final X ${badge.translation().x.toFixed(3)}, minimum Y ${minimumY.toFixed(3)}, final Y ${badge.translation().y.toFixed(3)}, lateral ${maximumLateralMotion.toFixed(3)}, peak speed ${maximumSpeed.toFixed(3)}`,
   );
-  assert.ok(Math.abs(anchor.translation().y - (points[8].y - initialHeight)) < 1e-4);
-  assert.ok(Math.abs(badge.translation().y) < 0.3);
+  assert.ok(Math.abs(anchor.translation().y - support.y) < 1e-4);
+  assert.ok(minimumY < initialY - 0.05, 'gravity should lower the badge');
+  assert.ok(
+    Math.abs(badge.translation().x) < Math.abs(initialX),
+    'badge should swing toward the centre',
+  );
   assert.ok(maximumSpeed < 6);
-  assert.ok(minimumY > -0.5);
+  assert.ok(minimumY > -0.8);
+  assert.ok(maximumLateralMotion > 0.005, 'entry should sway');
   assert.ok(maxLengthError < 0.02, `entrance length error ${maxLengthError}`);
   chain.dispose();
   ribbon.dispose();
