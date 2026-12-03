@@ -107,6 +107,11 @@ export function createLanyardPhysics({
   }
   const supports = [anchor, bodies[7], bodies[8]];
   const supportStarts = supports.map((body) => ({ ...body.translation() }));
+  const badgeDamping = { linear: badge.linearDamping(), angular: badge.angularDamping() };
+  if (entranceHeight) {
+    badge.setLinearDamping(badgeDamping.linear * 0.6);
+    badge.setAngularDamping(badgeDamping.angular * 0.8);
+  }
   let entranceTime = 0;
   return {
     bodies,
@@ -115,15 +120,21 @@ export function createLanyardPhysics({
     advanceEntrance: (dt) => {
       const descentDuration = 1.35;
       const recoveryDuration = 0.65;
-      if (!entranceHeight || entranceTime >= descentDuration + recoveryDuration) return;
-      entranceTime = Math.min(descentDuration + recoveryDuration, entranceTime + dt);
+      const settleDuration = 3;
+      if (!entranceHeight || entranceTime >= settleDuration) return;
+      entranceTime = Math.min(settleDuration, entranceTime + dt);
       const smooth = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+      const dampingProgress = smooth(Math.max(0, entranceTime - 2));
+      badge.setLinearDamping(badgeDamping.linear * (0.6 + 0.4 * dampingProgress));
+      badge.setAngularDamping(badgeDamping.angular * (0.8 + 0.2 * dampingProgress));
+      if (entranceTime - dt >= descentDuration + recoveryDuration) return;
+      const supportTime = Math.min(entranceTime, descentDuration + recoveryDuration);
       // The support yields slightly below its final height and returns; the
       // dynamic badge responds through the joints instead of being animated.
       const progress =
-        entranceTime <= descentDuration
-          ? 1.06 * smooth(entranceTime / descentDuration)
-          : 1.06 - 0.06 * smooth((entranceTime - descentDuration) / recoveryDuration);
+        supportTime <= descentDuration
+          ? 1.06 * smooth(supportTime / descentDuration)
+          : 1.06 - 0.06 * smooth((supportTime - descentDuration) / recoveryDuration);
       supports.forEach((body, i) => {
         const start = supportStarts[i];
         body.setNextKinematicTranslation({
@@ -134,6 +145,10 @@ export function createLanyardPhysics({
       });
     },
     dispose: () => {
+      if (entranceHeight) {
+        badge.setLinearDamping(badgeDamping.linear);
+        badge.setAngularDamping(badgeDamping.angular);
+      }
       attachedColliders.forEach((collider) => world.removeCollider(collider, true));
       bodies.slice(1, -1).forEach((body) => world.removeRigidBody(body));
     },

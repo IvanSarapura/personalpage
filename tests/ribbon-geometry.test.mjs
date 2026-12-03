@@ -297,6 +297,7 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
     joins,
     entranceHeight,
   });
+  assert.ok(badge.linearDamping() < 1.2 && badge.angularDamping() < 2);
   let maximumSpeed = 0;
   let minimumY = Infinity;
   const initialX = badge.translation().x;
@@ -346,6 +347,8 @@ test('gravity releases the displaced assembly into a bounded swing', async () =>
     'badge should swing back left',
   );
   assert.ok(maxLengthError < 0.02, `entrance length error ${maxLengthError}`);
+  assert.ok(Math.abs(badge.linearDamping() - 1.2) < 1e-5);
+  assert.ok(Math.abs(badge.angularDamping() - 2) < 1e-5);
   chain.dispose();
   ribbon.dispose();
   world.free();
