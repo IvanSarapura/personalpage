@@ -1,0 +1,283 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Contact | Iván Sarapura" description="Escribe una carta a Iván Sarapura.">
+  <main id="main-content" class="contact-page" tabindex="-1">
+    <section class="letter" aria-labelledby="letter-title">
+      <div class="letter__content">
+        <header class="letter__header">
+          <div class="letter__monogram" aria-hidden="true">
+            <span>C</span>
+            <span>O</span>
+          </div>
+          <div class="letter__identity">
+            <h1 id="letter-title">Carter Ogunsola</h1>
+            <p>CREATIVE DEVELOPER &amp; BRAND ENGINEER</p>
+            <p>HELLOCARTEROGUNSOLA.COM - UTAH, USA</p>
+          </div>
+        </header>
+        <p class="letter__date">
+          <time datetime="2026-11-20">20 NOV 2026</time>
+        </p>
+        <p class="letter__salutation">Dear Carter,</p>
+        <div class="letter__subject" role="radiogroup" aria-label="Reason for contacting">
+          <span>RE&nbsp;:</span>
+          <label>
+            <input type="radio" name="subject" value="new-business" /> New business
+          </label>
+          <label>
+            <input type="radio" name="subject" value="collaboration" /> A collaboration
+          </label>
+          <label>
+            <input type="radio" name="subject" value="hello" /> Just a hello
+          </label>
+        </div>
+        <div class="letter__details">
+          <label class="letter__detail">
+            <span>FROM&nbsp;:</span>
+            <input type="email" name="from" autocomplete="email" placeholder="you@studio.com" />
+          </label>
+          <label class="letter__detail">
+            <span>VIA&nbsp;:</span>
+            <input type="text" name="via" placeholder="Awwwards, X, a friend" />
+          </label>
+        </div>
+        <div class="letter__form">
+          <textarea
+            id="message"
+            name="message"
+            rows="7"
+            aria-label="Tu mensaje"
+            placeholder="What are we making?"
+          ></textarea>
+          <div class="letter__signature">
+            <p>Sincerely,</p>
+            <div class="letter__fields">
+              <div class="letter__field">
+                <input
+                  id="name"
+                  name="name"
+                  type="text"
+                  autocomplete="name"
+                  aria-label="Name"
+                  placeholder="Name"
+                />
+              </div>
+              <div class="letter__field">
+                <button class="letter__send" type="button">Send it</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</Layout>
+
+<style>
+  .contact-page {
+    width: min(100% - 2 * var(--page-padding), 48rem);
+    margin-inline: auto;
+    padding-block: clamp(8rem, 16vh, 11rem) 5rem;
+  }
+  .letter {
+    color-scheme: light;
+    color: #30333a;
+    background: #f8f8f5 url('/paper-grain.svg');
+    box-shadow:
+      0 2px 3px rgb(0 0 0 / 0.05),
+      0 18px 50px rgb(0 0 0 / 0.14);
+    min-height: 42rem;
+    padding: clamp(2rem, 7vw, 5rem);
+  }
+  .letter__content {
+    max-width: 36rem;
+    margin-inline: auto;
+  }
+  .letter__header {
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid #aeb3b5;
+  }
+  .letter__monogram {
+    display: flex;
+    flex: none;
+  }
+  .letter__monogram span {
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    font:
+      700 1rem/1 system-ui,
+      sans-serif;
+  }
+  .letter__identity {
+    min-width: 0;
+  }
+  .letter__identity h1 {
+    margin: 0 0 0.25rem;
+    font-size: 1.15rem;
+    line-height: 1.2;
+    font-weight: 700;
+  }
+  .letter__identity p {
+    margin: 0;
+    font-size: 0.7rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .letter__date {
+    margin: 2rem 0 1.5rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+  }
+  .letter__salutation,
+  .letter__signature > p {
+    font-family: Georgia, serif;
+    font-weight: 400;
+    margin: 0 0 1.5rem;
+    font-size: 1.15rem;
+  }
+  .letter__subject {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.8rem;
+  }
+  .letter__subject label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+  }
+  .letter__subject input {
+    appearance: none;
+    display: grid;
+    place-content: center;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+  .letter__subject input::before {
+    content: '[ ]';
+    white-space: pre;
+    font: 400 0.8rem/1 monospace;
+  }
+  .letter__subject input:checked::before {
+    content: '[X]';
+  }
+  .letter__subject input:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+  .letter__details {
+    margin-bottom: 1.5rem;
+  }
+  .letter__detail {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border-bottom: 1px solid #cdd1d1;
+    font-size: 0.8rem;
+  }
+  .letter__detail input {
+    min-width: 0;
+    padding: 0.5rem 0;
+    border: 0;
+    font: inherit;
+  }
+  textarea,
+  input {
+    display: block;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    color: #30333a;
+    font:
+      1rem/2rem Georgia,
+      serif;
+  }
+  textarea::placeholder,
+  input::placeholder {
+    color: #777d83;
+    opacity: 1;
+  }
+  textarea {
+    min-height: 16rem;
+    padding: 0 0.25rem;
+    resize: vertical;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(2rem - 1px),
+      #cdd1d1 calc(2rem - 1px),
+      #cdd1d1 2rem
+    );
+  }
+  textarea:focus-visible,
+  .letter__detail input:focus-visible,
+  .letter__field input:focus-visible {
+    outline: none;
+  }
+  .letter__signature {
+    margin-top: 2rem;
+  }
+  .letter__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+  .letter__send {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    min-height: 2rem;
+    padding: 0.3rem 1rem;
+    border: 1px solid #30333a;
+    background: transparent;
+    color: #30333a;
+    font:
+      400 0.9rem Georgia,
+      serif;
+    cursor: pointer;
+    transition:
+      background-color 150ms,
+      color 150ms;
+  }
+  .letter__field:has(.letter__send) {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .letter__send:hover {
+    background: #30333a;
+    color: #f8f8f5;
+  }
+  .letter__send:focus-visible {
+    outline: 2px solid #30333a;
+    outline-offset: 3px;
+  }
+  input {
+    padding: 0 0.25rem;
+    border-bottom: 1px solid #cdd1d1;
+    background: transparent;
+  }
+  @media (max-width: 36rem) {
+    .letter__fields {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
