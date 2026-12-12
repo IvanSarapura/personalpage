@@ -136,6 +136,15 @@ const sheetNotes = [
 </div>
 
 <style>
+  @font-face {
+    font-family: 'Writing Schibsted';
+    src: url('@fontsource/schibsted-grotesk/files/schibsted-grotesk-latin-400-normal.woff2')
+      format('woff2');
+    font-style: normal;
+    font-weight: 400;
+    font-display: optional;
+  }
+
   .writing {
     /* Alternative palette for future folders: front #c5c5c1, back #b8b8b4. */
     --writing-folder-color: #c5c5c5;
@@ -336,7 +345,7 @@ const sheetNotes = [
     display: flex;
     justify-content: space-between;
     gap: 0.5rem;
-    font-family: 'Schibsted Grotesk', system-ui, sans-serif;
+    font-family: 'Writing Schibsted', system-ui, sans-serif;
     font-size: 0.8em;
     letter-spacing: 0.06em;
   }
@@ -377,7 +386,7 @@ const sheetNotes = [
     --writing-line-height: clamp(1.625rem, 8vw, 2rem);
     padding: clamp(1.5rem, 7vw, 2.25rem);
     color: #272725;
-    font-family: 'Schibsted Grotesk', system-ui, sans-serif;
+    font-family: 'Writing Schibsted', system-ui, sans-serif;
     box-shadow:
       inset 0 1px 1px rgb(255 255 255 / 0.2),
       inset 0 -2px 3px rgb(0 0 0 / 0.07),

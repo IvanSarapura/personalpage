@@ -1,5 +1,32 @@
 import { expect, test } from '@playwright/test';
 
+test('folder text stays stable when its font arrives late', async ({ page }) => {
+  let releaseFont!: () => void;
+  const fontGate = new Promise<void>((resolve) => (releaseFont = resolve));
+  await page.route('**/*schibsted-grotesk-latin-400-normal*.woff2', async (route) => {
+    await fontGate;
+    await route.continue();
+  });
+  await page.goto('/writing/', { waitUntil: 'domcontentloaded' });
+  const heading = page.locator('.writing__heading');
+  await expect(heading).toBeVisible();
+  const initialWidth = await heading.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect().width;
+  });
+  await page.waitForTimeout(500);
+  releaseFont();
+  await page.evaluate(() => document.fonts.ready);
+  const finalWidth = await heading.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect().width;
+  });
+  expect(finalWidth).toBeCloseTo(initialWidth, 2);
+  await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(1);
+});
+
 test('paper colors follow the selected theme and system preference', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/writing/');
