@@ -395,6 +395,121 @@ test('retains the HTML fallback if the model cannot load', async ({ page }) => {
   await expect(page).toHaveURL(/\/writing\/the-culture-of-technology-events\//, { timeout: 15000 });
 });
 
+test('the document returns before the folder cover closes', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The WebGL pixel comparison uses Chromium');
+  test.setTimeout(60_000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/writing/');
+  const stack = page.locator('.writing__stack');
+  await expect(stack).toHaveClass(/writing__stack--model-ready/, { timeout: 15000 });
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(1200);
+  const box = await stack.boundingBox();
+  if (!box) throw new Error('Folder is not visible');
+  const clip = { x: box.x + 4, y: box.y + 4, width: box.width - 8, height: box.height - 8 };
+  const rest = await page.screenshot({ clip });
+  await stack.click();
+  await expect(page).toHaveURL(/\/writing\/the-culture-of-technology-events\//, { timeout: 15000 });
+  await stack.evaluate((element) => {
+    element.addEventListener(
+      'writing:return',
+      () => {
+        const rect = element.getBoundingClientRect();
+        const canvas = element.querySelector<HTMLCanvasElement>('.writing__model canvas')!;
+        const gl = canvas.getContext('webgl2')!;
+        const x = Math.floor(
+          ((rect.left + rect.width * 0.55) * gl.drawingBufferWidth) / innerWidth,
+        );
+        const y = Math.floor(
+          ((innerHeight - rect.bottom - 35) * gl.drawingBufferHeight) / innerHeight,
+        );
+        const coverX = Math.floor(
+          ((rect.left + rect.width * 0.25) * gl.drawingBufferWidth) / innerWidth,
+        );
+        const coverTop = rect.top + rect.height * 0.26;
+        const coverWidth = Math.floor((100 * gl.drawingBufferWidth) / innerWidth);
+        const coverHeight = Math.floor((80 * gl.drawingBufferHeight) / innerHeight);
+        const coverY =
+          Math.floor(((innerHeight - coverTop) * gl.drawingBufferHeight) / innerHeight) -
+          coverHeight;
+        const samples: { alpha: number; cover: number }[] = [];
+        const start = performance.now();
+        const sample = (now: number) => {
+          const pixel = new Uint8Array(4);
+          gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          const cover = new Uint8Array(coverWidth * coverHeight * 4);
+          gl.readPixels(coverX, coverY, coverWidth, coverHeight, gl.RGBA, gl.UNSIGNED_BYTE, cover);
+          let signature = 2166136261;
+          for (const value of cover) signature = Math.imul(signature ^ value, 16777619);
+          samples.push({ alpha: pixel[3], cover: signature });
+          if (now - start < 1200) requestAnimationFrame(sample);
+          else
+            (
+              window as Window & { returnSamples?: { alpha: number; cover: number }[] }
+            ).returnSamples = samples;
+        };
+        requestAnimationFrame(sample);
+      },
+      { once: true },
+    );
+  });
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/writing\/$/);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (window as Window & { returnSamples?: { alpha: number; cover: number }[] })
+              .returnSamples?.length ?? 0,
+        ),
+      { timeout: 15000 },
+    )
+    .toBeGreaterThan(0);
+  const samples = await page.evaluate(
+    () =>
+      (window as Window & { returnSamples?: { alpha: number; cover: number }[] }).returnSamples ??
+      [],
+  );
+  // The sampled point is below the folder: the sheet crosses it, then leaves it clear.
+  const sheetVisible = samples.filter((sample) => sample.alpha > 128);
+  expect(sheetVisible.length).toBeGreaterThan(0);
+  expect(sheetVisible.every((sample) => sample.cover === samples[0].cover)).toBe(true);
+  expect(samples.at(-1)?.alpha).toBe(0);
+  expect(samples.at(-1)?.cover).not.toBe(samples[0].cover);
+  await page.waitForTimeout(500);
+  const restored = await page.screenshot({ clip });
+  const changed = await page.evaluate(
+    async (screenshots) => {
+      const images = await Promise.all(
+        screenshots.map(async (base64) => {
+          const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+          const canvas = document.createElement('canvas');
+          canvas.width = bitmap.width;
+          canvas.height = bitmap.height;
+          const context = canvas.getContext('2d')!;
+          context.drawImage(bitmap, 0, 0);
+          bitmap.close();
+          return context.getImageData(0, 0, canvas.width, canvas.height).data;
+        }),
+      );
+      let count = 0;
+      for (let i = 0; i < images[0].length; i += 4)
+        if (
+          Math.abs(images[0][i] - images[1][i]) +
+            Math.abs(images[0][i + 1] - images[1][i + 1]) +
+            Math.abs(images[0][i + 2] - images[1][i + 2]) >
+          30
+        )
+          count++;
+      return count;
+    },
+    [rest, restored].map((image) => image.toString('base64')),
+  );
+  expect(changed).toBeLessThan(500);
+});
+
 test('closing the article restores focus without reopening the folder', async ({
   page,
   browserName,

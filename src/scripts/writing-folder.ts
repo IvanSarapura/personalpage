@@ -222,6 +222,7 @@ async function mount(stack: HTMLElement) {
         position: node.position.clone(),
         rotation: node.quaternion.clone(),
         progress: { value: 0, velocity: 0 },
+        returnProgress: 0,
       };
     });
     const textures = new Set<THREE.Texture>();
@@ -341,6 +342,7 @@ async function mount(stack: HTMLElement) {
     let hovering = false;
     let previewing = false;
     let focused = false;
+    let returning = false;
     // Mounting under a stationary pointer must not start the hover preview.
     let pointerPaused = true;
     let pointerX: number | undefined;
@@ -350,6 +352,11 @@ async function mount(stack: HTMLElement) {
     let selectedSide = 0;
     const preview = { value: 0, velocity: 0 };
     let selectionStart: number | undefined;
+    let returnStart: number | undefined;
+    let returnDrop = 0;
+    let returnSide = 0;
+    let returnPreview = 0;
+    let returningSheets = false;
     let startDrop = 0;
     let startSide = 0;
     let exitNotified = false;
@@ -364,6 +371,8 @@ async function mount(stack: HTMLElement) {
       frame = 0;
       const dt = last ? Math.min((time - last) / 1000, 0.05) : 0.016;
       last = time;
+      // Keep the cover and spine at their current pose until all sheets return.
+      const holdCover = returning && returningSheets && !toggle.checked && !reduced.matches;
       const target = toggle.checked
         ? motion.selectedOpen
         : previewing
@@ -382,9 +391,9 @@ async function mount(stack: HTMLElement) {
         }
         return settleMotion(state, next, frequency * speed, dt);
       };
-      let active = updateMotion(opening, target);
-      active = updateMotion(preview, previewTarget) || active;
-      const previewProgress = preview.value;
+      let active = holdCover ? false : updateMotion(opening, target);
+      if (!holdCover) active = updateMotion(preview, previewTarget) || active;
+      let returnEase = 0;
       if (toggle.checked) {
         selectionStart ??= time;
         const elapsed = reduced.matches
@@ -395,6 +404,27 @@ async function mount(stack: HTMLElement) {
           : Math.min((time - selectionStart) / motion.exitSideDuration, 1);
         selectedDrop = THREE.MathUtils.lerp(startDrop, 1, bezier(elapsed, 0.42, 0, 1, 1));
         selectedSide = THREE.MathUtils.lerp(startSide, 1, bezier(sideElapsed, 0.25, 0.1, 0.25, 1));
+      } else if (returning && !reduced.matches) {
+        selectionStart = undefined;
+        exitNotified = false;
+        returnStart ??= time;
+        const elapsed = Math.min((time - returnStart) / motion.exitDuration, 1);
+        returnEase = bezier(elapsed, 0, 0, 0.58, 1);
+        const sideElapsed = THREE.MathUtils.clamp(
+          (time - returnStart - (motion.exitDuration - motion.exitSideDuration)) /
+            motion.exitSideDuration,
+          0,
+          1,
+        );
+        selectedDrop = THREE.MathUtils.lerp(returnDrop, 0, returnEase);
+        selectedSide = THREE.MathUtils.lerp(returnSide, 0, bezier(sideElapsed, 0.75, 0, 0.75, 0.9));
+        if (holdCover) {
+          preview.value = THREE.MathUtils.lerp(returnPreview, 0, returnEase);
+          preview.velocity = 0;
+          if (elapsed === 1) returningSheets = false;
+        }
+        startDrop = selectedDrop;
+        startSide = selectedSide;
       } else {
         selectionStart = undefined;
         exitNotified = false;
@@ -405,15 +435,26 @@ async function mount(stack: HTMLElement) {
         startDrop = selectedDrop;
         startSide = selectedSide;
       }
+      const previewProgress = preview.value;
       action.time = opening.value * clip.duration;
       mixer.update(0);
       active =
         active ||
+        holdCover ||
+        (returning &&
+          returnStart !== undefined &&
+          time - returnStart < motion.exitDuration &&
+          (returnDrop > 0.0001 || returnSide > 0.0001)) ||
         (toggle.checked
           ? selectedDrop < 0.9999 || selectedSide < 0.9999
           : selectedDrop > 0.0001 || selectedSide > 0.0001);
       for (const sheet of sheets) {
-        active = updateMotion(sheet.progress, hoverTarget, sheet.config.speed) || active;
+        if (holdCover) {
+          sheet.progress.value = THREE.MathUtils.lerp(sheet.returnProgress, 0, returnEase);
+          sheet.progress.velocity = 0;
+        } else {
+          active = updateMotion(sheet.progress, hoverTarget, sheet.config.speed) || active;
+        }
         const front = sheet.config.name === 'Document_01';
         const hoverOffset =
           (sheet.config.hover * sheet.progress.value + sheet.config.preview * previewProgress) *
@@ -434,6 +475,7 @@ async function mount(stack: HTMLElement) {
         }
       }
       gl.render(scene, camera);
+      if (returning && !active) returning = false;
       if (toggle.checked && selectedDrop === 1 && !exitNotified) {
         exitNotified = true;
         stack.dispatchEvent(new Event('writing:exit-complete'));
@@ -535,7 +577,7 @@ async function mount(stack: HTMLElement) {
     toggle.addEventListener(
       'focus',
       () => {
-        focused = !toggle.hasAttribute('data-restoring-focus');
+        focused = !returning && !toggle.hasAttribute('data-restoring-focus');
         invalidate();
       },
       { signal: controller.signal },
@@ -548,14 +590,56 @@ async function mount(stack: HTMLElement) {
       },
       { signal: controller.signal },
     );
-    toggle.addEventListener('change', invalidate, { signal: controller.signal });
+    toggle.addEventListener(
+      'change',
+      () => {
+        if (toggle.checked) {
+          returning = false;
+          returningSheets = false;
+        }
+        invalidate();
+      },
+      { signal: controller.signal },
+    );
+    const clearInteraction = () => {
+      pointerPaused = true;
+      hovering = false;
+      previewing = false;
+      focused = false;
+    };
+    stack.addEventListener(
+      'writing:return',
+      () => {
+        if (reduced.matches) {
+          stack.dispatchEvent(new Event('writing:restore'));
+          return;
+        }
+        clearInteraction();
+        returning = true;
+        returnStart = undefined;
+        returnDrop = selectedDrop;
+        returnSide = selectedSide;
+        returnPreview = preview.value;
+        for (const sheet of sheets) sheet.returnProgress = sheet.progress.value;
+        returningSheets =
+          returnDrop > 0.0001 ||
+          returnSide > 0.0001 ||
+          returnPreview > 0.0001 ||
+          sheets.some((sheet) => sheet.returnProgress > 0.0001);
+        opening.velocity = 0;
+        selectionStart = undefined;
+        startDrop = selectedDrop;
+        startSide = selectedSide;
+        invalidate();
+      },
+      { signal: controller.signal },
+    );
     stack.addEventListener(
       'writing:restore',
       () => {
-        pointerPaused = true;
-        hovering = false;
-        previewing = false;
-        focused = false;
+        clearInteraction();
+        returning = false;
+        returningSheets = false;
         opening.value = 0;
         opening.velocity = 0;
         preview.value = 0;
@@ -565,6 +649,7 @@ async function mount(stack: HTMLElement) {
         startDrop = 0;
         startSide = 0;
         selectionStart = undefined;
+        returnStart = undefined;
         exitNotified = false;
         for (const sheet of sheets) {
           sheet.progress.value = 0;
@@ -586,7 +671,7 @@ async function mount(stack: HTMLElement) {
             : event.clientX !== pointerX || event.clientY !== pointerY;
         pointerX = event.clientX;
         pointerY = event.clientY;
-        if (!pointerPaused || !moved) return;
+        if (returning || !pointerPaused || !moved) return;
         pointerPaused = false;
         hovering = hover.matches && stack.matches(':hover');
         previewing = hovering && !!paperHit?.matches(':hover');

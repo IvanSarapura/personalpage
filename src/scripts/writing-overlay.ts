@@ -148,11 +148,11 @@ function mountWriting() {
   });
 }
 
-function resetWritingFolder() {
+function resetWritingFolder(animate = false) {
   const stack = document.querySelector<HTMLElement>('.writing__stack');
   const toggle = stack?.querySelector<HTMLInputElement>('.writing__toggle');
   if (toggle) toggle.checked = false;
-  stack?.dispatchEvent(new Event('writing:restore'));
+  stack?.dispatchEvent(new Event(animate ? 'writing:return' : 'writing:restore'));
 }
 
 function returnReadingToTop(dialog: HTMLDialogElement): Promise<boolean> {
@@ -477,8 +477,8 @@ document.addEventListener('astro:before-swap', () => {
 document.addEventListener('astro:after-swap', () => {
   mountArticle();
   if (restoreWriting && isIndex(location.pathname)) {
-    // Reset the persisted canvas before Astro captures the incoming view.
-    resetWritingFolder();
+    // Return the persisted model from its current pose as the article closes.
+    resetWritingFolder(true);
   }
   if ((isIndex(location.pathname) || isArticle(location.pathname)) && writingScroll !== undefined) {
     window.scrollTo({ top: writingScroll, behavior: 'instant' });
