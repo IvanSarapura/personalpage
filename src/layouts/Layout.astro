@@ -2,23 +2,15 @@
 import '../styles/global.css';
 import SiteHeader from '../components/SiteHeader.astro';
 import { ClientRouter } from 'astro:transitions';
-import writingFont from '@fontsource/schibsted-grotesk/files/schibsted-grotesk-latin-400-normal.woff2?url';
 
 interface Props {
   title: string;
   description: string;
   lang?: string;
   noindex?: boolean;
-  preloadWritingFont?: boolean;
 }
 
-const {
-  title,
-  description,
-  lang = 'es',
-  noindex = false,
-  preloadWritingFont = false,
-} = Astro.props;
+const { title, description, lang = 'es', noindex = false } = Astro.props;
 ---
 
 <!doctype html>
@@ -26,9 +18,6 @@ const {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {preloadWritingFont && (
-      <link rel="preload" href={writingFont} as="font" type="font/woff2" crossorigin />
-    )}
     <meta name="color-scheme" content="light dark" />
     <script is:inline>
       try {

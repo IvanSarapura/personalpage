@@ -1,0 +1,49 @@
+EDITORIAL FOLDER - GLB AUDIT
+OK   Folder_Root exported
+OK   Cover_Front mesh exported
+OK   Cover_Front / M_Folder_Front: normal texture uses TEXCOORD_1
+OK   Cover_Front / M_Folder_Front: base color texture uses TEXCOORD_0
+OK   Cover_Front / M_Folder_Edges_Inside: normal texture uses TEXCOORD_1
+OK   Cover_Back mesh exported
+OK   Cover_Back / M_Folder_Back: normal texture uses TEXCOORD_1
+OK   Cover_Back / M_Folder_Edges_Inside: normal texture uses TEXCOORD_1
+OK   Document_01 mesh exported
+OK   Document_01 / M_Paper: normal texture uses TEXCOORD_1
+OK   Document_01 / M_Paper_Edges: base color texture uses TEXCOORD_0
+OK   Document_01 / M_Document_01_Print: normal texture uses TEXCOORD_1
+OK   Document_01 / M_Document_01_Print: base color texture uses TEXCOORD_0
+OK   Document_02 mesh exported
+OK   Document_02 / M_Paper: normal texture uses TEXCOORD_1
+OK   Document_02 / M_Paper_Edges: base color texture uses TEXCOORD_0
+OK   Document_03 mesh exported
+OK   Document_03 / M_Paper: normal texture uses TEXCOORD_1
+OK   Document_03 / M_Paper_Edges: base color texture uses TEXCOORD_0
+OK   Document_04 mesh exported
+OK   Document_04 / M_Paper: normal texture uses TEXCOORD_1
+OK   Document_04 / M_Paper_Edges: base color texture uses TEXCOORD_0
+OK   Document_05 mesh exported
+OK   Document_05 / M_Paper: normal texture uses TEXCOORD_1
+OK   Document_05 / M_Paper_Edges: base color texture uses TEXCOORD_0
+OK   Document_06 mesh exported
+OK   Document_06 / M_Paper: normal texture uses TEXCOORD_1
+OK   Document_06 / M_Paper_Edges: base color texture uses TEXCOORD_0
+OK   Spine mesh exported
+OK   Spine: 12 positional morph targets per primitive
+OK   Spine / M_Folder_Edges_Inside: normal texture uses TEXCOORD_1
+OK   All six expected materials
+OK   At least four embedded images (no external image files)
+OK   No external buffer files
+OK   Exactly one animation (found 1)
+OK   Animation channel: Cover_Front / translation
+OK   Channel range: 0 to 2.5 seconds
+OK   Animation channel: Cover_Front / rotation
+OK   Channel range: 0 to 2.5 seconds
+OK   Animation channel: Spine / weights
+OK   Channel range: 0 to 2.5 seconds
+OK   12 animated weights per sample
+
+Exported vertex records: 2487
+Triangles: 2356
+Materials: 6
+Embedded images: 4
+Animations: 1

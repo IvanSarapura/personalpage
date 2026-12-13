@@ -123,6 +123,17 @@ function mountWriting() {
     pending = true;
     opener = toggle;
     if (!reducedMotion()) {
+      if (stack.classList.contains('writing__stack--model-ready')) {
+        await new Promise<void>((resolve) => {
+          const finish = () => {
+            window.clearTimeout(timeout);
+            stack.removeEventListener('writing:exit-complete', finish);
+            resolve();
+          };
+          const timeout = window.setTimeout(finish, 1500);
+          stack.addEventListener('writing:exit-complete', finish, { once: true });
+        });
+      }
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       );
@@ -469,9 +480,18 @@ document.addEventListener('astro:page-load', () => {
   mountArticle();
   if (restoreWriting && isIndex(location.pathname)) {
     restoreWriting = false;
+    const stack = document.querySelector<HTMLElement>('.writing__stack');
+    // A stationary pointer over the restored folder is not a new hover intent.
+    stack?.setAttribute('data-writing-pointer-paused', '');
     const target = opener?.isConnected
       ? opener
       : document.querySelector<HTMLElement>('.writing__toggle');
-    target?.focus({ preventScroll: true });
+    if (target) {
+      // Restoring keyboard focus should not replay the folder's focus preview.
+      target.setAttribute('data-restoring-focus', '');
+      target.focus({ preventScroll: true });
+      target.removeAttribute('data-restoring-focus');
+    }
+    stack?.dispatchEvent(new Event('writing:restore'));
   }
 });

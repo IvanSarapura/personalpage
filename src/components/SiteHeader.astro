@@ -227,6 +227,27 @@ const activePath = pathname.startsWith('/writing/') ? '/writing' : pathname;
 </header>
 
 <script>
+  import { prefetchWritingModel } from '../scripts/writing-model-cache';
+
+  const writingPath = `${import.meta.env.BASE_URL}writing`.replace(/\/$/, '');
+  const warmWriting = (event: Event) => {
+    const link =
+      event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+    if (
+      !link ||
+      link.origin !== location.origin ||
+      link.pathname.replace(/\/$/, '') !== writingPath
+    )
+      return;
+    if (location.pathname.replace(/\/$/, '') === writingPath) return;
+    prefetchWritingModel();
+  };
+  document.addEventListener('pointerover', (event) => {
+    if (event.pointerType === 'mouse' || event.pointerType === 'pen') warmWriting(event);
+  });
+  document.addEventListener('pointerdown', warmWriting, { passive: true });
+  document.addEventListener('focusin', warmWriting);
+
   const activePathFor = (path: string) => {
     const normalized = path.replace(/\/$/, '') || '/';
     return normalized.startsWith('/writing/') ? '/writing' : normalized;
