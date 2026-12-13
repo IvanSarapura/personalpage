@@ -14,7 +14,7 @@ El enlace a Writing inicia una descarga anticipada al recibir foco o interacció
 
 En escritorio, el hover de la carpeta extrae las hojas de forma escalonada; el borde expuesto activa una segunda posición para la hoja frontal. La tapa y las hojas usan una interpolación amortiguada que conserva la velocidad al cambiar de dirección. Al seleccionar, la hoja frontal se desplaza lateralmente y baja fuera de la pantalla mediante curvas coordinadas. La lectura espera el final de la salida, con un tiempo máximo de seguridad. El retorno conserva las posiciones y rotaciones del GLB; con movimiento reducido las poses se aplican sin animación.
 
-Al volver del artículo, la carpeta restablece el estado de interacción y vuelve a reposo aunque el puntero haya quedado encima. El hover vuelve a responder cuando el puntero se mueve; el foco se restaura para mantener la navegación por teclado.
+Al cargar o recargar la página, la carpeta espera un movimiento real del puntero antes de activar el hover. Al volver del artículo o restaurar la página desde la caché del navegador, restablece inmediatamente la pose y el estado de interacción, aunque el puntero haya quedado encima. El hover vuelve a responder cuando el puntero se mueve; el foco se restaura para mantener la navegación por teclado.
 
 La cámara de perspectiva toma su escala y posición del área interactiva de la carpeta, y el canvas ocupa la ventana para que el primer documento pueda salir hacia abajo sin recortarse al seleccionar. La apertura sigue controlada por el clip original: la cámara no modifica la tapa ni los morph targets del lomo.
 

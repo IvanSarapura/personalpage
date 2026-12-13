@@ -528,6 +528,82 @@ test('returning from an article resets hover until the pointer moves again', asy
   expect(differences[3]).toBeLessThan(differences[0] * 0.1);
 });
 
+test('reloading with a stationary pointer starts closed and responds to a new movement', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Visual comparison uses Chromium WebGL');
+  test.setTimeout(60_000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/writing/');
+  const stack = page.locator('.writing__stack');
+  await expect(stack).toHaveClass(/writing__stack--model-ready/, { timeout: 15000 });
+  await page.mouse.move(0, 0);
+  const box = await stack.boundingBox();
+  if (!box) throw new Error('Folder is not visible');
+  const clip = { x: box.x, y: box.y, width: box.width, height: box.height };
+  await page.waitForTimeout(1200);
+  const rest = await page.screenshot({ clip });
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(1200);
+  const hover = await page.screenshot({ clip });
+  await page.reload();
+  await expect(stack).toHaveClass(/writing__stack--model-ready/, { timeout: 15000 });
+  // Browsers may deliver pointerenter after mounting under a stationary pointer.
+  await stack.evaluate(
+    (element, coordinates) =>
+      element.dispatchEvent(
+        new PointerEvent('pointerenter', { pointerType: 'mouse', ...coordinates }),
+      ),
+    { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 },
+  );
+  await page.waitForTimeout(1200);
+  const reloaded = await page.screenshot({ clip });
+  await page.mouse.move(box.x + box.width / 2 + 5, box.y + box.height / 2);
+  await page.waitForTimeout(1200);
+  const moved = await page.screenshot({ clip });
+  // Simulate the lifecycle event fired when the browser restores a cached page.
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+  );
+  const cached = await page.screenshot({ clip });
+  const differences = await page.evaluate(
+    async (screenshots) => {
+      const pixels = await Promise.all(
+        screenshots.map(async (base64) => {
+          const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+          const canvas = document.createElement('canvas');
+          canvas.width = bitmap.width;
+          canvas.height = bitmap.height;
+          const context = canvas.getContext('2d')!;
+          context.drawImage(bitmap, 0, 0);
+          bitmap.close();
+          return context.getImageData(0, 0, canvas.width, canvas.height).data;
+        }),
+      );
+      return [1, 2, 3, 4].map((index) => {
+        let changed = 0;
+        for (let i = 0; i < pixels[0].length; i += 4) {
+          if (
+            Math.abs(pixels[0][i] - pixels[index][i]) +
+              Math.abs(pixels[0][i + 1] - pixels[index][i + 1]) +
+              Math.abs(pixels[0][i + 2] - pixels[index][i + 2]) >
+            30
+          )
+            changed++;
+        }
+        return changed;
+      });
+    },
+    [rest, hover, reloaded, moved, cached].map((image) => image.toString('base64')),
+  );
+  expect(differences[0]).toBeGreaterThan(100);
+  expect(differences[1]).toBeLessThan(differences[0] * 0.1);
+  expect(differences[2]).toBeGreaterThan(100);
+  expect(differences[3]).toBeLessThan(differences[0] * 0.1);
+});
+
 test('hover and exposed paper produce distinct poses and return to rest', async ({
   page,
   browserName,

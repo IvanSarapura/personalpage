@@ -341,7 +341,10 @@ async function mount(stack: HTMLElement) {
     let hovering = false;
     let previewing = false;
     let focused = false;
-    let pointerPaused = stack.hasAttribute('data-writing-pointer-paused');
+    // Mounting under a stationary pointer must not start the hover preview.
+    let pointerPaused = true;
+    let pointerX: number | undefined;
+    let pointerY: number | undefined;
     const opening = { value: 0, velocity: 0 };
     let selectedDrop = 0;
     let selectedSide = 0;
@@ -494,7 +497,11 @@ async function mount(stack: HTMLElement) {
     window.addEventListener('scroll', resize, { passive: true, signal: controller.signal });
     stack.addEventListener(
       'pointerenter',
-      () => {
+      (event) => {
+        if (!pointerPaused || pointerX === undefined || pointerY === undefined) {
+          pointerX = event.clientX;
+          pointerY = event.clientY;
+        }
         hovering = hover.matches && !pointerPaused;
         invalidate();
       },
@@ -549,16 +556,38 @@ async function mount(stack: HTMLElement) {
         hovering = false;
         previewing = false;
         focused = false;
-        invalidate();
+        opening.value = 0;
+        opening.velocity = 0;
+        preview.value = 0;
+        preview.velocity = 0;
+        selectedDrop = 0;
+        selectedSide = 0;
+        startDrop = 0;
+        startSide = 0;
+        selectionStart = undefined;
+        exitNotified = false;
+        for (const sheet of sheets) {
+          sheet.progress.value = 0;
+          sheet.progress.velocity = 0;
+        }
+        cancelAnimationFrame(frame);
+        frame = 0;
+        last = 0;
+        draw(performance.now());
       },
       { signal: controller.signal },
     );
     window.addEventListener(
       'pointermove',
       (event) => {
-        if (!pointerPaused || (!event.movementX && !event.movementY)) return;
+        const moved =
+          pointerX === undefined || pointerY === undefined
+            ? event.isTrusted || !!event.movementX || !!event.movementY
+            : event.clientX !== pointerX || event.clientY !== pointerY;
+        pointerX = event.clientX;
+        pointerY = event.clientY;
+        if (!pointerPaused || !moved) return;
         pointerPaused = false;
-        stack.removeAttribute('data-writing-pointer-paused');
         hovering = hover.matches && stack.matches(':hover');
         previewing = hovering && !!paperHit?.matches(':hover');
         invalidate();

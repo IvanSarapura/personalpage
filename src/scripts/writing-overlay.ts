@@ -148,6 +148,13 @@ function mountWriting() {
   });
 }
 
+function resetWritingFolder() {
+  const stack = document.querySelector<HTMLElement>('.writing__stack');
+  const toggle = stack?.querySelector<HTMLInputElement>('.writing__toggle');
+  if (toggle) toggle.checked = false;
+  stack?.dispatchEvent(new Event('writing:restore'));
+}
+
 function returnReadingToTop(dialog: HTMLDialogElement): Promise<boolean> {
   if (reducedMotion() || dialog.scrollTop <= 1 || document.hidden) return Promise.resolve(true);
 
@@ -469,9 +476,17 @@ document.addEventListener('astro:before-swap', () => {
 
 document.addEventListener('astro:after-swap', () => {
   mountArticle();
+  if (restoreWriting && isIndex(location.pathname)) {
+    // Reset the persisted canvas before Astro captures the incoming view.
+    resetWritingFolder();
+  }
   if ((isIndex(location.pathname) || isArticle(location.pathname)) && writingScroll !== undefined) {
     window.scrollTo({ top: writingScroll, behavior: 'instant' });
   }
+});
+
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted && isIndex(location.pathname)) resetWritingFolder();
 });
 
 document.addEventListener('astro:page-load', () => {
@@ -480,9 +495,6 @@ document.addEventListener('astro:page-load', () => {
   mountArticle();
   if (restoreWriting && isIndex(location.pathname)) {
     restoreWriting = false;
-    const stack = document.querySelector<HTMLElement>('.writing__stack');
-    // A stationary pointer over the restored folder is not a new hover intent.
-    stack?.setAttribute('data-writing-pointer-paused', '');
     const target = opener?.isConnected
       ? opener
       : document.querySelector<HTMLElement>('.writing__toggle');
@@ -492,6 +504,5 @@ document.addEventListener('astro:page-load', () => {
       target.focus({ preventScroll: true });
       target.removeAttribute('data-restoring-focus');
     }
-    stack?.dispatchEvent(new Event('writing:restore'));
   }
 });
