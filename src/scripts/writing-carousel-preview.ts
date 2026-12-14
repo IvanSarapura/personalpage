@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 
 const spacing = 0.29;
+const sideDepth = 0.3;
+const sideRotationDegrees = 65;
 const wheelPixelsPerFolder = 180;
 const snapDelayMs = 160;
 
@@ -236,8 +238,10 @@ export function createCarouselPreview(
       groups.forEach((group, index) => {
         const relative = index - position;
         const distance = Math.min(Math.abs(relative), 1);
-        group.position.set(relative * spacing, 0, -0.04 * distance);
-        group.rotation.y = THREE.MathUtils.degToRad(55 * distance);
+        group.position.set(relative * spacing, 0, -sideDepth * distance);
+        group.rotation.y = THREE.MathUtils.degToRad(
+          -sideRotationDegrees * Math.sign(relative) * distance,
+        );
       });
       updateControls();
       return position !== target;

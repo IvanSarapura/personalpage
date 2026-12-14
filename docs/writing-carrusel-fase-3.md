@@ -8,7 +8,8 @@ Los controles presentan la posición actual y anuncian explícitamente las carpe
 
 ## Comportamiento
 
-- La posición de galería es continua y finita entre 0 y 2. Cada carpeta calcula posición, profundidad y giro desde su distancia al centro, sin alterar las transformaciones internas del GLB.
+- La posición de galería es continua y finita entre 0 y 2. Cada carpeta calcula posición, profundidad y giro desde su distancia al centro, sin alterar las transformaciones internas del GLB. La carpeta centrada permanece en su plano original y las laterales retroceden gradualmente hasta 0,30 unidades de la escena, con perspectiva y sin modificar su color.
+- Las carpetas laterales giran hacia el centro con ángulos opuestos de hasta 65°. El giro pasa continuamente por cero al cruzar el centro. La forma asimétrica del lomo y las hojas, y la iluminación, pueden producir diferencias visibles entre los lados.
 - La rueda vertical hacia abajo o el desplazamiento horizontal positivo avanzan; el sentido contrario retrocede. Los eventos se normalizan según `deltaMode` y, tras una breve pausa, el objetivo se ajusta a la carpeta más cercana. En los límites no se cancela la rueda si ya no hay desplazamiento posible.
 - El suavizado depende del tiempo transcurrido y utiliza el ciclo de renderizado existente; no se inicia un segundo bucle de animación. Con movimiento reducido se aplica la posición objetivo sin interpolación prolongada.
 - Los botones anterior y siguiente y las flechas izquierda/derecha cuando el grupo de controles tiene foco usan el mismo estado. El estado comunica la carpeta activa mediante una región accesible.
@@ -16,6 +17,12 @@ Los controles presentan la posición actual y anuncian explícitamente las carpe
 - Se preservan el zoom con Ctrl o Meta, los campos de entrada y los desplazamientos de regiones interiores que puedan consumirlos. Con el artículo abierto o en transición de apertura, el carrusel no captura la rueda. La carpeta original se deshabilita mientras está fuera del centro o desplazándose.
 
 Los parámetros iniciales —separación, sensibilidad, amortiguación y demora de ajuste— se concentran en `src/scripts/writing-carousel-preview.ts` y deberán afinarse con dispositivos físicos. Las carpetas de ejemplo no se pueden abrir; la coordinación editorial completa y la restauración del estado para futuros artículos pertenecen a la fase 4.
+
+## Ajuste de profundidad
+
+El retroceso lateral máximo pasó de 0,04 a 0,12 unidades y posteriormente a 0,30 para hacer más perceptible el efecto; la carpeta centrada permanece en `z = 0`. La profundidad se calcula desde la posición continua del carrusel, también durante los cambios de dirección. El valor es provisional hasta revisar el resultado en una GPU física y dispositivos táctiles reales.
+
+Con el valor 0,12, en Chromium con renderizado por software se revisaron capturas de 1280 × 800 y 390 × 844: la carpeta central conserva su encuadre y, en la vista móvil inicial, las laterales quedan fuera de pantalla. Con 0,30 se revisó la composición de escritorio en el mismo navegador y el diagnóstico de desarrollo volvió a pasar sus cuatro pruebas, incluidas navegación, lectura y movimiento reducido. Quedan pendientes la comparación controlada y la revisión en otros tamaños y navegadores.
 
 ## Verificación
 
