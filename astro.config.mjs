@@ -13,6 +13,12 @@ const writingCoverVersion = createHash('sha256')
   .update(readFileSync(new URL(`./public/${writingCover.path}`, import.meta.url)))
   .digest('hex')
   .slice(0, 16);
+const writingDocumentVersions = ['01', '02'].map((number) =>
+  createHash('sha256')
+    .update(readFileSync(new URL(`./public/models/folder_document_${number}.png`, import.meta.url)))
+    .digest('hex')
+    .slice(0, 16),
+);
 
 // https://astro.build/config
 export default defineConfig({
@@ -21,6 +27,7 @@ export default defineConfig({
     define: {
       __WRITING_MODEL_VERSION__: JSON.stringify(writingModelVersion),
       __WRITING_COVER_VERSION__: JSON.stringify(writingCoverVersion),
+      __WRITING_DOCUMENT_VERSIONS__: JSON.stringify(writingDocumentVersions),
     },
   },
 });

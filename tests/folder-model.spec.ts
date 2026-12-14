@@ -264,23 +264,40 @@ test('the embedded paper and grain textures match the Blender source PNGs', asyn
       bufferViews: { byteOffset?: number; byteLength: number }[];
     };
     return Promise.all(
-      ['folder_document_01', 'folder_web_grain_normal', 'folder_web_paper_edges'].map(
-        async (name) => {
-          const image = manifest.images.find((item) => item.name === name);
-          if (!image) return false;
-          const view = manifest.bufferViews[image.bufferView];
-          const start = 20 + length + 8 + (view.byteOffset ?? 0);
-          const embedded = new Uint8Array(glb, start, view.byteLength);
-          const source = new Uint8Array(await (await fetch(`/models/${name}.png`)).arrayBuffer());
-          return (
-            embedded.length === source.length &&
-            embedded.every((value, index) => value === source[index])
-          );
-        },
-      ),
+      ['folder_web_grain_normal', 'folder_web_paper_edges'].map(async (name) => {
+        const image = manifest.images.find((item) => item.name === name);
+        if (!image) return false;
+        const view = manifest.bufferViews[image.bufferView];
+        const start = 20 + length + 8 + (view.byteOffset ?? 0);
+        const embedded = new Uint8Array(glb, start, view.byteLength);
+        const source = new Uint8Array(await (await fetch(`/models/${name}.png`)).arrayBuffer());
+        return (
+          embedded.length === source.length &&
+          embedded.every((value, index) => value === source[index])
+        );
+      }),
     );
   });
-  expect(matches).toEqual([true, true, true]);
+  expect(matches).toEqual([true, true]);
+});
+
+test('loads both document artworks using their current content versions', async ({ page }) => {
+  const requested: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/models/folder_document_')) requested.push(request.url());
+  });
+  await page.goto('/writing/');
+  for (const number of ['01', '02']) {
+    const artwork = readFileSync(
+      new URL(`../public/models/folder_document_${number}.png`, import.meta.url),
+    );
+    const version = createHash('sha256').update(artwork).digest('hex').slice(0, 16);
+    await expect
+      .poll(() =>
+        requested.some((url) => url.includes(`/models/folder_document_${number}.png?v=${version}`)),
+      )
+      .toBe(true);
+  }
 });
 
 test('the cover URL uses the current artwork content for cache invalidation', async ({ page }) => {

@@ -2,6 +2,45 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadWritingModel } from './writing-model-cache';
 
+declare const __WRITING_DOCUMENT_VERSIONS__: string[];
+
+async function loadDocumentArtwork(number: '01' | '02', version: string) {
+  const image = new Image();
+  image.src = `${import.meta.env.BASE_URL}models/folder_document_${number}.png?v=${version}`;
+  try {
+    await image.decode();
+    return image;
+  } catch {
+    return undefined;
+  }
+}
+
+// Document_04 shares a primitive between its front and back. Preserve every
+// triangle and UV, assigning only front-facing triangles to the print material.
+function splitDocumentFront(geometry: THREE.BufferGeometry) {
+  const index = geometry.index;
+  const normals = geometry.getAttribute('normal');
+  if (!index || !normals || index.count % 3 !== 0) return undefined;
+  const groups: { start: number; count: number; materialIndex: number }[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const z = [0, 1, 2].map((offset) => normals.getZ(index.getX(i + offset)));
+    if (!z.every((value) => value > 0.9) && !z.every((value) => value < -0.9)) return undefined;
+    const materialIndex = z[0] > 0 ? 1 : 0;
+    const previous = groups[groups.length - 1];
+    if (previous?.materialIndex === materialIndex) previous.count += 3;
+    else groups.push({ start: i, count: 3, materialIndex });
+  }
+  if (
+    !groups.some((group) => group.materialIndex === 0) ||
+    !groups.some((group) => group.materialIndex === 1)
+  )
+    return undefined;
+  const copy = geometry.clone();
+  copy.clearGroups();
+  groups.forEach((group) => copy.addGroup(group.start, group.count, group.materialIndex));
+  return copy;
+}
+
 type SheetMotion = { name: string; hover: number; preview: number; speed: number };
 const motion: {
   hoverOpen: number;
@@ -174,6 +213,10 @@ async function mount(stack: HTMLElement) {
       .catch(() => false);
     const data = await loadWritingModel();
     const gltf = await new GLTFLoader().parseAsync(data, `${import.meta.env.BASE_URL}models/`);
+    const documentImages = await Promise.all([
+      loadDocumentArtwork('01', __WRITING_DOCUMENT_VERSIONS__[0]),
+      loadDocumentArtwork('02', __WRITING_DOCUMENT_VERSIONS__[1]),
+    ]);
     let coverTextureImage: HTMLImageElement | undefined;
     if (coverImage && (await coverReady)) {
       // Keep WebGL's image dimensions independent of the fallback's CSS size.
@@ -231,7 +274,7 @@ async function mount(stack: HTMLElement) {
     const folderMaterials = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
     const paperMaterials = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
     const coverColor = coverTextureImage ? stack.dataset.coverColor : undefined;
-    let paperArtwork: ReturnType<typeof makePaperArtwork> | undefined;
+    const paperArtworks: ReturnType<typeof makePaperArtwork>[] = [];
     model.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       object.castShadow = true;
@@ -290,10 +333,13 @@ async function mount(stack: HTMLElement) {
           materials.add(paper);
           paperMaterials.set(material, paper);
           if (material.name === 'M_Document_01_Print' && material.map) {
-            paperArtwork = makePaperArtwork(material.map);
-            paper.map = paperArtwork.texture;
+            const source = material.map.clone();
+            if (documentImages[0]) source.source = new THREE.TextureSource(documentImages[0]);
+            const artwork = makePaperArtwork(source);
+            paperArtworks.push(artwork);
+            paper.map = artwork.texture;
             paper.color.set('#ffffff');
-            textures.add(paperArtwork.texture);
+            textures.add(artwork.texture);
           }
           if (material.name === 'M_Paper_Edges') paper.map = null;
           // Main's paper is essentially smooth; retain a small amount of the GLB relief.
@@ -303,6 +349,33 @@ async function mount(stack: HTMLElement) {
         return paper;
       });
       object.material = Array.isArray(object.material) ? configured : configured[0];
+      if (
+        // The second printed page belongs to the second sheet in depth order,
+        // which Blender names Document_04.
+        object.parent?.name === 'Document_04' &&
+        list.length === 1 &&
+        list[0].name === 'M_Paper' &&
+        documentImages[1] &&
+        configured[0] instanceof THREE.MeshStandardMaterial
+      ) {
+        const frontGeometry = splitDocumentFront(object.geometry);
+        if (frontGeometry) {
+          const source = new THREE.Texture(documentImages[1]);
+          source.flipY = false;
+          const artwork = makePaperArtwork(source);
+          const print = configured[0].clone();
+          print.name = 'M_Document_04_Print';
+          print.map = artwork.texture;
+          print.color.set('#ffffff');
+          print.needsUpdate = true;
+          object.geometry = frontGeometry;
+          object.material = [configured[0], print];
+          geometries.add(frontGeometry);
+          materials.add(print);
+          textures.add(artwork.texture);
+          paperArtworks.push(artwork);
+        }
+      }
     });
     const scene = new THREE.Scene();
     scene.add(model);
@@ -493,7 +566,7 @@ async function mount(stack: HTMLElement) {
       const dark = theme === 'dark' || (theme !== 'light' && systemTheme.matches);
       if (paperIsDark === dark) return;
       paperIsDark = dark;
-      paperArtwork?.recolor(dark);
+      paperArtworks.forEach((artwork) => artwork.recolor(dark));
       paperMaterials.forEach((material) => {
         if (material.name === 'M_Paper') material.color.set(dark ? '#404040' : '#e8e7e2');
         if (material.name === 'M_Paper_Edges') material.color.set(dark ? '#353535' : '#d6d5cf');
