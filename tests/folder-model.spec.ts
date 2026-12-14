@@ -281,6 +281,44 @@ test('the embedded paper and grain textures match the Blender source PNGs', asyn
   expect(matches).toEqual([true, true]);
 });
 
+test('a failed artwork setup falls back and a later mount can recover', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('artwork-failure-tested')) return;
+    CanvasRenderingContext2D.prototype.getImageData = () => {
+      throw new Error('Simulated artwork setup failure');
+    };
+  });
+  await page.goto('/writing/');
+  const hasWebGL = await page.evaluate(
+    () => !!document.createElement('canvas').getContext('webgl2'),
+  );
+  test.skip(!hasWebGL, 'WebGL2 is unavailable in this browser environment');
+  await expect(page.locator('.writing__stack--fallback')).toBeVisible();
+  await expect(page.locator('.writing__fallback')).toBeVisible();
+  await page.evaluate(() => sessionStorage.setItem('artwork-failure-tested', 'yes'));
+  await page.reload();
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible();
+  await expect(page.locator('.writing__model canvas')).toHaveCount(1);
+});
+
+test('the development preview parameter does not expose copies in the production build', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/writing/?folder-preview=1');
+  const hasWebGL = await page.evaluate(
+    () => !!document.createElement('canvas').getContext('webgl2'),
+  );
+  test.skip(!hasWebGL, 'WebGL2 is unavailable in this browser environment');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible();
+  const clip = { x: 0, y: 200, width: 300, height: 300 };
+  const withParameter = await page.screenshot({ clip });
+  await page.goto('/writing/');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible();
+  const normal = await page.screenshot({ clip });
+  expect(withParameter).toEqual(normal);
+});
+
 test('loads both document artworks using their current content versions', async ({ page }) => {
   const requested: string[] = [];
   page.on('request', (request) => {
@@ -298,6 +336,32 @@ test('loads both document artworks using their current content versions', async 
       )
       .toBe(true);
   }
+});
+
+test('the model loads the document artwork specified by the selected entry', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Requires a working WebGL renderer');
+  const requested: string[] = [];
+  page.on('request', (request) => requested.push(request.url()));
+  await page.route('**/writing/', async (route) => {
+    const response = await route.fetch();
+    const html = await response.text();
+    const updated = html.replace(
+      /data-document-01="[^"]+"/,
+      'data-document-01="/models/folder_document_02.png?v=entry-override"',
+    );
+    expect(updated).not.toBe(html);
+    await route.fulfill({ response, body: updated });
+  });
+  await page.goto('/writing/');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible({ timeout: 15000 });
+  await expect
+    .poll(() =>
+      requested.some((url) => url.includes('/models/folder_document_02.png?v=entry-override')),
+    )
+    .toBe(true);
 });
 
 test('the cover URL uses the current artwork content for cache invalidation', async ({ page }) => {

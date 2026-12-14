@@ -1,6 +1,9 @@
 ---
 import { getCollection } from 'astro:content';
 import { writingCover } from '../config/writing-cover.mjs';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 declare const __WRITING_COVER_VERSION__: string;
 
@@ -13,14 +16,33 @@ const entry = entries
   })
   .at(0);
 const base = import.meta.env.BASE_URL;
-const coverVersion = import.meta.env.DEV ? Date.now().toString() : __WRITING_COVER_VERSION__;
+const artwork = entry?.data.artwork;
+const versionedArtwork = (path: string) => {
+  const version = import.meta.env.DEV
+    ? Date.now().toString()
+    : createHash('sha256')
+        .update(readFileSync(resolve('public', path)))
+        .digest('hex')
+        .slice(0, 16);
+  return `${base}${path}?v=${version}`;
+};
+const coverSource = artwork
+  ? versionedArtwork(artwork.cover)
+  : `${base}${writingCover.path}?v=${import.meta.env.DEV ? Date.now().toString() : __WRITING_COVER_VERSION__}`;
+const documentSources = artwork?.pages.map(versionedArtwork);
 ---
 
 <script is:inline>
   document.documentElement.classList.add('writing-js');
 </script>
 <div class="writing" transition:persist="writing-background">
-  <div class="writing__stack" data-cover-color={writingCover.color}>
+  <div
+    class="writing__stack"
+    data-folder-id="folder_00"
+    data-cover-color={artwork?.color ?? writingCover.color}
+    data-document-01={documentSources?.[0]}
+    data-document-02={documentSources?.[1]}
+  >
     <h1 class="writing__accessible-title" lang={entry?.data.lang ?? 'en'}>
       {entry?.data.title ?? 'Writing'}
     </h1>
@@ -28,13 +50,7 @@ const coverVersion = import.meta.env.DEV ? Date.now().toString() : __WRITING_COV
     <div class="writing__loading" role="status">
       Cargando carpeta…
     </div>
-    <img
-      class="writing__fallback"
-      src={`${base}${writingCover.path}?v=${coverVersion}`}
-      alt=""
-      width="1400"
-      height="2048"
-    />
+    <img class="writing__fallback" src={coverSource} alt="" width="1400" height="2048" />
     {entry && (
       <>
         <input
@@ -151,6 +167,43 @@ const coverVersion = import.meta.env.DEV ? Date.now().toString() : __WRITING_COV
 
   .writing__paper-hit {
     display: none;
+  }
+
+  .writing:global(.writing--carousel-preview) {
+    touch-action: pan-y pinch-zoom;
+  }
+
+  :global(.writing-carousel-preview) {
+    position: fixed;
+    z-index: 4;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    transform: translateX(-50%);
+    color: var(--text);
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  :global(.writing-carousel-preview button) {
+    padding: 0.55rem 0.75rem;
+    border: 1px solid currentColor;
+    border-radius: 0.4rem;
+    color: inherit;
+    background: var(--surface);
+    cursor: pointer;
+  }
+
+  :global(.writing-carousel-preview button:disabled) {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  :global(.writing-carousel-preview button:focus-visible) {
+    outline: 2px solid var(--text);
+    outline-offset: 3px;
   }
 
   @media (min-width: 681px) and (hover: hover) and (pointer: fine) {

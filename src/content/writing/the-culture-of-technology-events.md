@@ -5,6 +5,12 @@ number: '01'
 lang: en
 status: example
 publishedAt: 2026-11-29
+artwork:
+  cover: models/folder_cover_editorial.png
+  color: '#173b53'
+  pages:
+    - models/folder_document_01.png
+    - models/folder_document_02.png
 ---
 
 ## A place for exchange

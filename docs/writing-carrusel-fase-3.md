@@ -1,0 +1,30 @@
+# Carrusel de Writing: desplazamiento y selección de fase 3
+
+## Alcance
+
+El prototipo optativo de desarrollo (`/writing/?folder-preview=1`) permite recorrer tres carpetas con rueda, botones, flechas del teclado y gesto horizontal táctil. Las copias siguen siendo ejemplos sin artículo asociado; solo `folder_00`, al volver al centro, permite abrir el artículo existente. La vista normal y la compilación de producción conservan una única carpeta.
+
+Los controles presentan la posición actual y anuncian explícitamente las carpetas de ejemplo. Están disponibles únicamente cuando se carga la escena del prototipo y se eliminan al desmontarla.
+
+## Comportamiento
+
+- La posición de galería es continua y finita entre 0 y 2. Cada carpeta calcula posición, profundidad y giro desde su distancia al centro, sin alterar las transformaciones internas del GLB.
+- La rueda vertical hacia abajo o el desplazamiento horizontal positivo avanzan; el sentido contrario retrocede. Los eventos se normalizan según `deltaMode` y, tras una breve pausa, el objetivo se ajusta a la carpeta más cercana. En los límites no se cancela la rueda si ya no hay desplazamiento posible.
+- El suavizado depende del tiempo transcurrido y utiliza el ciclo de renderizado existente; no se inicia un segundo bucle de animación. Con movimiento reducido se aplica la posición objetivo sin interpolación prolongada.
+- Los botones anterior y siguiente y las flechas izquierda/derecha cuando el grupo de controles tiene foco usan el mismo estado. El estado comunica la carpeta activa mediante una región accesible.
+- El gesto horizontal mueve el carrusel; los gestos verticales y el zoom táctil permanecen disponibles. Se evita que una pasada horizontal active el artículo por accidente.
+- Se preservan el zoom con Ctrl o Meta, los campos de entrada y los desplazamientos de regiones interiores que puedan consumirlos. Con el artículo abierto o en transición de apertura, el carrusel no captura la rueda. La carpeta original se deshabilita mientras está fuera del centro o desplazándose.
+
+Los parámetros iniciales —separación, sensibilidad, amortiguación y demora de ajuste— se concentran en `src/scripts/writing-carousel-preview.ts` y deberán afinarse con dispositivos físicos. Las carpetas de ejemplo no se pueden abrir; la coordinación editorial completa y la restauración del estado para futuros artículos pertenecen a la fase 4.
+
+## Verificación
+
+Las pruebas del prototipo se ejecutan con un servidor Astro en segundo plano y la dirección correspondiente, por ejemplo:
+
+```sh
+WRITING_PREVIEW_BASE_URL=http://localhost:4322 npx playwright test --config diagnostics/writing-preview.config.ts
+```
+
+Las pruebas cubren la composición y propiedad de recursos de fase 2, el cambio visual y de estado mediante rueda, la inversión de dirección, los extremos, botones, flechas del teclado, bloqueo de ejemplos, acceso a lectura, rueda durante el diálogo y gesto táctil emulado con movimiento reducido. La comprobación táctil utiliza emulación Chromium, no un dispositivo físico. La sensibilidad de trackpads físicos y las mediciones de rendimiento con GPU real siguen pendientes.
+
+La compilación de producción y las pruebas relevantes de la carpeta original se verifican por separado. Las limitaciones de sombras y la incidencia previa de WebKit documentadas en las fases 0 y 2 siguen abiertas.

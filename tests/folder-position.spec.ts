@@ -5,7 +5,7 @@ test('folder rendering and interaction area move down together', async ({ page }
   await page.addInitScript(() => localStorage.setItem('theme', 'light'));
   await page.goto('/writing/');
   await page.locator('.writing__stack--model-ready').waitFor();
-  const down = await page.screenshot();
+  const down = await page.screenshot({ scale: 'css' });
   const downBox = await page.locator('.writing__stack').boundingBox();
   await page.locator('.writing__stack').evaluate((element) => {
     (element as HTMLElement).style.top = '0px';
@@ -14,7 +14,7 @@ test('folder rendering and interaction area move down together', async ({ page }
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
-  const original = await page.screenshot();
+  const original = await page.screenshot({ scale: 'css' });
   const originalBox = await page.locator('.writing__stack').boundingBox();
   const tops = await page.evaluate(
     async (screenshots) => {

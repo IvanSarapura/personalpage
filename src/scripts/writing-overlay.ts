@@ -120,6 +120,21 @@ function mountWriting() {
   let pending = false;
   toggle.addEventListener('change', async () => {
     if (!toggle.checked || pending || !isIndex(location.pathname)) return;
+    const folderId = stack.dataset.folderId;
+    const href = link.href;
+    if (
+      !folderId ||
+      !stack.dispatchEvent(
+        new CustomEvent('writing:select', {
+          cancelable: true,
+          detail: { folderId, href },
+        }),
+      )
+    ) {
+      toggle.checked = false;
+      toggle.dispatchEvent(new Event('change'));
+      return;
+    }
     pending = true;
     opener = toggle;
     if (!reducedMotion()) {
@@ -144,7 +159,17 @@ function mountWriting() {
       ]);
     }
     pending = false;
-    if (toggle.isConnected && toggle.checked && isIndex(location.pathname)) link.click();
+    if (
+      toggle.isConnected &&
+      toggle.checked &&
+      isIndex(location.pathname) &&
+      stack.dataset.folderId === folderId &&
+      link.href === href
+    ) {
+      link.click();
+    } else if (toggle.isConnected && toggle.checked && isIndex(location.pathname)) {
+      resetWritingFolder(true);
+    }
   });
 }
 
@@ -435,6 +460,13 @@ document.addEventListener('astro:before-preparation', (event) => {
     writingScroll = window.scrollY;
     originArticle = to;
     opener = document.activeElement instanceof HTMLElement ? document.activeElement : opener;
+    event.signal.addEventListener(
+      'abort',
+      () => {
+        if (isIndex(location.pathname)) resetWritingFolder(true);
+      },
+      { once: true },
+    );
   }
   if (isArticle(from) && isArticle(to) && from !== to) originArticle = undefined;
   if (isArticle(from) && isIndex(to)) {
