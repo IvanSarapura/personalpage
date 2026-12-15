@@ -86,6 +86,37 @@ test('keyboard focus stays in the carousel at both ends', async ({ page }) => {
   await expect(next).toBeFocused();
 });
 
+for (const width of [320, 390, 430]) {
+  test(`the next folder is visible and selectable on a ${width}px mobile viewport`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      reducedMotion: 'reduce',
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto('/writing/');
+      await expect(page.locator('.writing__stack--model-ready')).toBeVisible({ timeout: 20000 });
+      const controls = page.getByRole('group', { name: 'Carrusel de artículos' });
+      const next = controls.getByRole('button', { name: 'Siguiente' });
+      await next.focus();
+      for (let number = 2; number <= 4; number++) {
+        await page.keyboard.press('ArrowRight');
+        await expect(controls).toContainText(`· ${number} de 5`);
+      }
+      await next.evaluate((button: HTMLElement) => button.blur());
+      await page.touchscreen.tap(width - 10, 420);
+      await expect(controls).toContainText('Article 5 · 5 de 5');
+      await expect(page).toHaveURL(/\/writing\/$/);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 test('article links remain available when JavaScript is disabled', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   try {

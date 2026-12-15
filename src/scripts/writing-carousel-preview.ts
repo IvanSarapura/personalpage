@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 
 const spacing = 0.24;
+// separación entre carpetas en el carrusel
+const mobileSpacingScale = 1.08;
 const distantCompressionLeft = 0.16;
 const distantCompressionRight = 0.12;
 const outerCompression = 0.08;
@@ -32,6 +34,7 @@ export function createCarouselPreview(
 ) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const canHover = matchMedia('(hover: hover) and (pointer: fine)');
+  const wideLayout = matchMedia('(min-width: 601px)');
   const controls = document.createElement('div');
   controls.className = 'writing-carousel-preview';
   controls.setAttribute('role', 'group');
@@ -271,6 +274,7 @@ export function createCarouselPreview(
   );
   reduced.addEventListener('change', invalidate, { signal });
   canHover.addEventListener('change', () => setHovered(null), { signal });
+  wideLayout.addEventListener('change', invalidate, { signal });
   stack.addEventListener(
     'writing:select',
     (event) => {
@@ -317,6 +321,7 @@ export function createCarouselPreview(
         : THREE.MathUtils.damp(position, target, movementDamping, dt);
       if (Math.abs(position - target) < 0.0001) position = target;
       let hoverAnimating = false;
+      const layoutScale = wideLayout.matches ? 1 : mobileSpacingScale;
       groups.forEach((group, index) => {
         const relative = index - position;
         const distance = Math.min(Math.abs(relative), 1);
@@ -339,10 +344,12 @@ export function createCarouselPreview(
         if (Math.abs(amount - hoverTarget) < 0.001) amount = hoverTarget;
         hoverProgress[index] = amount;
         hoverAnimating ||= amount !== hoverTarget;
-        group.position.set(horizontal, hoverLift * amount, -sideDepth * distance);
+        group.position.set(horizontal * layoutScale, hoverLift * amount, -sideDepth * distance);
         // Match the apparent angle of the right-hand folder from this camera.
         const leftPerspective =
-          relative < 0 ? 2 * Math.atan2(spacing, camera.position.z + sideDepth) * distance : 0;
+          relative < 0
+            ? 2 * Math.atan2(spacing * layoutScale, camera.position.z + sideDepth) * distance
+            : 0;
         group.rotation.y =
           -THREE.MathUtils.degToRad(
             sideRotationDegrees * distance + distantRotationDegrees * distantBlend,

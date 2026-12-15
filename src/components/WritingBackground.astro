@@ -116,6 +116,12 @@ const documentSources = artwork?.pages.map(versionedArtwork);
     aspect-ratio: 3 / 4;
   }
 
+  @media (max-width: 600px) {
+    .writing__stack {
+      width: min(68vw, 24rem, 60dvh);
+    }
+  }
+
   .writing__accessible-title {
     position: absolute;
     width: 1px;
