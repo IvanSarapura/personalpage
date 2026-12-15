@@ -152,14 +152,35 @@ const documentSources = artwork?.pages.map(versionedArtwork);
     display: none;
   }
 
-  :global(html:not(.writing-js)) .writing__fallback-links,
-  .writing__stack--fallback .writing__fallback-links {
+  :global(html:not(.writing-js))
+    .writing__stack:not(.writing__stack--model-ready)
+    .writing__fallback-links,
+  .writing__stack--fallback:not(.writing__stack--model-ready) .writing__fallback-links {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :global(html:not(.writing-js))
+    .writing__stack:not(.writing__stack--model-ready)
+    .writing__fallback-links:focus-within,
+  .writing__stack--fallback:not(.writing__stack--model-ready)
+    .writing__fallback-links:focus-within {
     display: block;
     position: absolute;
     top: calc(100% + 1rem);
     left: 0;
     z-index: 4;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
     color: var(--text);
+    background: var(--surface);
   }
 
   :global(.writing-js) .writing__stack:not(.writing__stack--fallback) .writing__fallback,

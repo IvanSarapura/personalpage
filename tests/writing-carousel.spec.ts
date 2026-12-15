@@ -108,5 +108,15 @@ test('article links remain available if the 3D model cannot load', async ({ page
   await page.goto('/writing/');
   await expect(page.locator('.writing__stack--fallback')).toBeVisible({ timeout: 20000 });
   const links = page.getByRole('navigation', { name: 'Artículos de Writing' });
-  await expect(links.getByRole('link', { name: 'Article 5' })).toBeVisible();
+  await expect(links).toHaveCSS('clip-path', 'inset(50%)');
+  const article = links.getByRole('link', { name: 'Article 5' });
+  await article.focus();
+  await expect(links).toHaveCSS('clip-path', 'none');
+  await expect(article).toBeFocused();
+});
+
+test('the backup article list is hidden while the carousel is displayed', async ({ page }) => {
+  await page.goto('/writing/');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.writing__fallback-links')).toBeHidden();
 });
