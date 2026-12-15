@@ -1,8 +1,17 @@
 import * as THREE from 'three';
 
-const spacing = 0.29;
+const spacing = 0.24;
+const distantCompressionLeft = 0.16;
+const distantCompressionRight = 0.12;
+const outerCompression = 0.08;
 const sideDepth = 0.3;
 const sideRotationDegrees = 65;
+const distantRotationDegrees = 8;
+const hoverLift = 0.012;
+const hoverTurnDegrees = 5;
+const hoverDamping = 7;
+const navigationDamping = 9;
+const clickNavigationDamping = 4.5;
 const wheelPixelsPerFolder = 180;
 const snapDelayMs = 160;
 
@@ -12,11 +21,14 @@ export function createCarouselPreview(
   stack: HTMLElement,
   toggle: HTMLInputElement,
   groups: THREE.Group[],
+  camera: THREE.PerspectiveCamera,
+  canvas: HTMLCanvasElement,
   invalidate: () => void,
   setActiveFolder: (index: number | null) => void,
   signal: AbortSignal,
 ) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const canHover = matchMedia('(hover: hover) and (pointer: fine)');
   const controls = document.createElement('div');
   controls.className = 'writing-carousel-preview';
   controls.setAttribute('role', 'group');
@@ -36,13 +48,49 @@ export function createCarouselPreview(
 
   let position = 0;
   let target = 0;
+  let movementDamping = navigationDamping;
   let active = -1;
   let snapTimer = 0;
   let touch: { id: number; x: number; y: number; lastX: number; horizontal: boolean } | undefined;
   let suppressClick = false;
   let reading = false;
+  let hovered: number | null = null;
+  const hoverProgress = groups.map(() => 0);
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
   const blocked = () =>
     reading || toggle.checked || !!document.querySelector('.reading-overlay[open]');
+  const setHovered = (index: number | null) => {
+    if (hovered === index) return;
+    hovered = index;
+    area.classList.toggle('writing--folder-hover', index !== null);
+    invalidate();
+  };
+  const findFolder = (event: MouseEvent | PointerEvent) => {
+    if (
+      blocked() ||
+      !stack.classList.contains('writing__stack--model-ready') ||
+      (event.target instanceof Element &&
+        event.target.closest('button, a, input, textarea, select, label, [contenteditable="true"]'))
+    )
+      return -1;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return -1;
+    pointer.set(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      1 - ((event.clientY - rect.top) / rect.height) * 2,
+    );
+    camera.updateMatrixWorld();
+    groups.forEach((group) => group.updateWorldMatrix(true, true));
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects(groups, true)[0]?.object;
+    if (!hit) return -1;
+    return groups.findIndex((group) => {
+      let object: THREE.Object3D | null = hit;
+      while (object && object !== group) object = object.parent;
+      return object === group;
+    });
+  };
   const updateControls = () => {
     const index = THREE.MathUtils.clamp(Math.round(position), 0, groups.length - 1);
     if (index !== active) {
@@ -57,10 +105,12 @@ export function createCarouselPreview(
     stack.toggleAttribute('data-carousel-inactive', !originalActive);
     setActiveFolder(settled ? target : null);
   };
-  const setTarget = (value: number) => {
+  const setTarget = (value: number, damping = navigationDamping) => {
     if (blocked()) return false;
     const nextTarget = THREE.MathUtils.clamp(value, 0, groups.length - 1);
     if (nextTarget === target) return false;
+    setHovered(null);
+    movementDamping = damping;
     target = nextTarget;
     updateControls();
     invalidate();
@@ -68,6 +118,7 @@ export function createCarouselPreview(
   };
   const snap = () => {
     snapTimer = 0;
+    movementDamping = navigationDamping;
     target = THREE.MathUtils.clamp(Math.round(target), 0, groups.length - 1);
     updateControls();
     invalidate();
@@ -156,6 +207,11 @@ export function createCarouselPreview(
   area.addEventListener(
     'pointermove',
     (event) => {
+      if (event.pointerType === 'mouse' && canHover.matches && !event.buttons) {
+        const settled = Number.isInteger(target) && Math.abs(position - target) < 0.01;
+        const index = settled ? findFolder(event) : -1;
+        setHovered(index >= 0 && index !== target ? index : null);
+      }
       if (!touch || touch.id !== event.pointerId || blocked()) return;
       const dx = event.clientX - touch.x;
       const dy = event.clientY - touch.y;
@@ -182,17 +238,25 @@ export function createCarouselPreview(
   };
   area.addEventListener('pointerup', endTouch, { signal });
   area.addEventListener('pointercancel', endTouch, { signal });
+  area.addEventListener('pointerleave', () => setHovered(null), { signal });
   area.addEventListener(
     'click',
     (event) => {
-      if (!suppressClick) return;
-      suppressClick = false;
-      event.preventDefault();
-      event.stopPropagation();
+      if (suppressClick) {
+        suppressClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      const index = findFolder(event);
+      if (index < 0 || index === Math.round(position)) return;
+      window.clearTimeout(snapTimer);
+      setTarget(index, clickNavigationDamping);
     },
     { capture: true, signal },
   );
   reduced.addEventListener('change', invalidate, { signal });
+  canHover.addEventListener('change', () => setHovered(null), { signal });
   stack.addEventListener(
     'writing:select',
     (event) => {
@@ -208,6 +272,7 @@ export function createCarouselPreview(
         return;
       }
       reading = true;
+      setHovered(null);
       window.clearTimeout(snapTimer);
       updateControls();
     },
@@ -233,23 +298,52 @@ export function createCarouselPreview(
   updateControls();
   return {
     update(dt: number) {
-      position = reduced.matches ? target : THREE.MathUtils.damp(position, target, 9, dt);
+      position = reduced.matches
+        ? target
+        : THREE.MathUtils.damp(position, target, movementDamping, dt);
       if (Math.abs(position - target) < 0.0001) position = target;
+      let hoverAnimating = false;
       groups.forEach((group, index) => {
         const relative = index - position;
         const distance = Math.min(Math.abs(relative), 1);
-        group.position.set(relative * spacing, 0, -sideDepth * distance);
-        group.rotation.y = THREE.MathUtils.degToRad(
-          -sideRotationDegrees * Math.sign(relative) * distance,
-        );
+        const beyondNeighbor = Math.max(Math.abs(relative) - 1, 0);
+        const distantBlend = beyondNeighbor ** 2 / (1 + beyondNeighbor ** 2);
+        const beyondSecond = Math.max(beyondNeighbor - 1, 0);
+        const outerBlend = beyondSecond ** 2 / (1 + beyondSecond ** 2);
+        const compression = relative < 0 ? distantCompressionLeft : distantCompressionRight;
+        // Keep the nearest spacing while bringing distant folders closer,
+        // with a continuous slope as each folder passes the adjacent slot.
+        const horizontal =
+          Math.sign(relative) *
+          (Math.abs(relative) * spacing -
+            compression * distantBlend -
+            outerCompression * outerBlend);
+        const hoverTarget = !blocked() && hovered === index ? 1 : 0;
+        let amount = reduced.matches
+          ? hoverTarget
+          : THREE.MathUtils.damp(hoverProgress[index], hoverTarget, hoverDamping, dt);
+        if (Math.abs(amount - hoverTarget) < 0.001) amount = hoverTarget;
+        hoverProgress[index] = amount;
+        hoverAnimating ||= amount !== hoverTarget;
+        group.position.set(horizontal, hoverLift * amount, -sideDepth * distance);
+        // Match the apparent angle of the right-hand folder from this camera.
+        const leftPerspective =
+          relative < 0 ? 2 * Math.atan2(spacing, camera.position.z + sideDepth) * distance : 0;
+        group.rotation.y =
+          -THREE.MathUtils.degToRad(
+            sideRotationDegrees * distance + distantRotationDegrees * distantBlend,
+          ) +
+          leftPerspective +
+          THREE.MathUtils.degToRad(hoverTurnDegrees * amount);
       });
       updateControls();
-      return position !== target;
+      return position !== target || hoverAnimating;
     },
     dispose() {
       window.clearTimeout(snapTimer);
       controls.remove();
       area.classList.remove('writing--carousel-preview');
+      area.classList.remove('writing--folder-hover');
       stack.removeAttribute('data-carousel-inactive');
       toggle.disabled = false;
     },

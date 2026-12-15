@@ -205,6 +205,8 @@ async function mount(stack: HTMLElement) {
         stack,
         toggle,
         [folder.group, ...previews.map((preview) => preview.group)],
+        camera,
+        gl.domElement,
         invalidate,
         (index) => folderControllers.forEach((item, i) => item.setEnabled(i === index)),
         controller.signal,

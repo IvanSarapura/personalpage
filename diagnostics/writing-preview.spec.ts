@@ -1,5 +1,18 @@
 import { expect, test } from '@playwright/test';
 
+test('carousel controls appear only when reached with keyboard focus', async ({ page }) => {
+  await page.goto('/writing/?folder-preview=1');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible({ timeout: 20000 });
+  const controls = page.getByRole('group', { name: 'Carrusel de prueba' });
+  await expect(controls).toHaveCSS('clip-path', 'inset(50%)');
+  const next = controls.getByRole('button', { name: 'Siguiente' });
+  await next.focus();
+  await expect(controls).toHaveCSS('clip-path', 'none');
+  await expect(next).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(controls).toContainText('Carpeta 2 de 5', { timeout: 10000 });
+});
+
 test('prototype renders one shared canvas and loads the GLB once', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   let requests = 0;
@@ -76,21 +89,27 @@ test('wheel, controls and keyboard navigate finite folders without opening examp
   });
   await expect(toggle).not.toBeChecked();
   await expect(page).toHaveURL(/\/writing\/\?folder-preview=1/);
+  await next.focus();
   await next.click();
   await expect(controls).toContainText('Carpeta 3 de 5', { timeout: 5000 });
+  await next.focus();
   await next.click();
   await expect(controls).toContainText('Carpeta 4 de 5', { timeout: 5000 });
   await expect(toggle).toBeDisabled();
+  await next.focus();
   await next.click();
   await expect(controls).toContainText('Carpeta 5 de 5', { timeout: 5000 });
   await expect(next).toBeDisabled();
   await previous.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(controls).toContainText('Carpeta 4 de 5', { timeout: 5000 });
+  await previous.focus();
   await previous.click();
   await expect(controls).toContainText('Carpeta 3 de 5', { timeout: 5000 });
+  await previous.focus();
   await previous.click();
   await expect(controls).toContainText('Carpeta 2 de 5', { timeout: 5000 });
+  await previous.focus();
   await previous.click();
   await expect(controls).toContainText('Carpeta 1 de 5', { timeout: 5000 });
   await expect(toggle).toBeEnabled({ timeout: 5000 });
@@ -111,8 +130,98 @@ test('wheel, controls and keyboard navigate finite folders without opening examp
   await expect(toggle).toBeFocused();
   await expect(toggle).not.toBeChecked();
   await expect(controls).toContainText('Carpeta 1 de 5');
+  await expect(next).toBeEnabled({ timeout: 15000 });
+  await next.focus();
   await next.click({ timeout: 10000 });
   await expect(controls).toContainText('Carpeta 2 de 5', { timeout: 10000 });
+});
+
+test('clicking a visible side folder centers it without opening an article', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/writing/?folder-preview=1');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible({ timeout: 20000 });
+  const controls = page.getByRole('group', { name: 'Carrusel de prueba' });
+  await page.mouse.click(1000, 420);
+  await expect(controls).toContainText('Carpeta 2 de 5');
+  await expect(page).toHaveURL(/\/writing\/\?folder-preview=1/);
+  await expect(page.locator('.reading-overlay[open]')).toHaveCount(0);
+  await page.mouse.click(290, 420);
+  await expect(controls).toContainText('Carpeta 1 de 5');
+  await expect(page.locator('.writing__toggle')).toBeEnabled();
+  await page.mouse.click(20, 150);
+  await expect(controls).toContainText('Carpeta 1 de 5');
+});
+
+test('hovering a side folder gives feedback and returns to rest', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/writing/?folder-preview=1');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible({ timeout: 20000 });
+  await page.mouse.move(20, 150);
+  const clip = { x: 900, y: 180, width: 260, height: 500 };
+  const resting = await page.screenshot({ clip });
+  await page.mouse.move(1000, 420);
+  await expect(page.locator('.writing')).toHaveClass(/writing--folder-hover/);
+  await page.waitForTimeout(600);
+  const hovered = await page.screenshot({ clip });
+  expect(hovered).not.toEqual(resting);
+  await page.mouse.move(20, 150);
+  await expect(page.locator('.writing')).not.toHaveClass(/writing--folder-hover/);
+  await expect(page.getByRole('group', { name: 'Carrusel de prueba' })).toContainText(
+    'Carpeta 1 de 5',
+  );
+});
+
+test('clicking a side folder moves to it with animation enabled', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/writing/?folder-preview=1');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible({ timeout: 20000 });
+  const controls = page.getByRole('group', { name: 'Carrusel de prueba' });
+  await page.mouse.click(1000, 420);
+  await expect(page.locator('.writing__toggle')).toBeDisabled();
+  await expect(controls).toContainText('Carpeta 2 de 5', { timeout: 15000 });
+  await expect(page).toHaveURL(/\/writing\/\?folder-preview=1/);
+});
+
+test('the distant visible folders remain selectable from the middle', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/writing/?folder-preview=1');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible({ timeout: 20000 });
+  const controls = page.getByRole('group', { name: 'Carrusel de prueba' });
+  const next = controls.getByRole('button', { name: 'Siguiente' });
+  await next.focus();
+  await next.click();
+  await expect(controls).toContainText('Carpeta 2 de 5');
+  await next.focus();
+  await next.click();
+  await expect(controls).toContainText('Carpeta 3 de 5');
+  await page.mouse.click(190, 420);
+  await expect(controls).toContainText('Carpeta 1 de 5');
+  await next.focus();
+  await next.click();
+  await expect(controls).toContainText('Carpeta 2 de 5');
+  await next.focus();
+  await next.click();
+  await expect(controls).toContainText('Carpeta 3 de 5');
+  await page.mouse.click(1280, 420);
+  await expect(controls).toContainText('Carpeta 5 de 5');
+});
+
+test('the third folder to the left remains selectable', async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/writing/?folder-preview=1');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible({ timeout: 20000 });
+  const controls = page.getByRole('group', { name: 'Carrusel de prueba' });
+  for (let folder = 2; folder <= 4; folder++) {
+    await controls.getByRole('button', { name: 'Siguiente' }).focus();
+    await controls.getByRole('button', { name: 'Siguiente' }).click();
+    await expect(controls).toContainText(`Carpeta ${folder} de 5`);
+  }
+  await page.mouse.click(145, 420);
+  await expect(controls).toContainText('Carpeta 1 de 5');
+  await expect(page.locator('.writing__toggle')).toBeEnabled();
 });
 
 test('reduced motion and horizontal touch still permit navigation', async ({ browser }) => {
@@ -144,6 +253,7 @@ test('reduced motion and horizontal touch still permit navigation', async ({ bro
       window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
     );
     await expect(controls).toContainText('Carpeta 2 de 5');
+    await controls.getByRole('button', { name: 'Anterior' }).focus();
     await controls.getByRole('button', { name: 'Anterior' }).click();
     await expect(controls).toContainText('Carpeta 1 de 5');
     await expect(page.locator('.writing__toggle')).toBeEnabled();
@@ -163,6 +273,7 @@ test('canceling selection before navigation unlocks the carousel', async ({ page
   });
   const next = page.getByRole('button', { name: 'Siguiente' });
   await expect(next).toBeEnabled({ timeout: 15000 });
+  await next.focus();
   await next.click();
   await expect(page.getByRole('group', { name: 'Carrusel de prueba' })).toContainText(
     'Carpeta 2 de 5',
