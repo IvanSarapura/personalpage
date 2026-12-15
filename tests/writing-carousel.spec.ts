@@ -1,0 +1,112 @@
+import { expect, test } from '@playwright/test';
+
+test('each folder opens its article and returns to the selected folder', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/writing/');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible({ timeout: 20000 });
+  const controls = page.getByRole('group', { name: 'Carrusel de artículos' });
+  const next = controls.getByRole('button', { name: 'Siguiente' });
+  const toggle = page.locator('.writing__toggle');
+  for (let number = 2; number <= 5; number++) {
+    await expect(next).toBeEnabled();
+    await next.focus();
+    await next.press('Enter');
+    await expect(controls).toContainText(`Article ${number} · ${number} de 5`);
+    await expect(toggle).toBeEnabled();
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    await expect(page).toHaveURL(new RegExp(`/writing/article-${number}/$`));
+    await expect(page.locator('.reading-overlay--enhanced')).toBeVisible();
+    await expect(page.locator('#reading-title')).toHaveText(`Article ${number}`);
+    await expect(page.locator('.reading__body')).toBeEmpty();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/writing\/$/);
+    await expect(toggle).toBeFocused();
+    await expect(controls).toContainText(`Article ${number} · ${number} de 5`);
+  }
+});
+
+test('empty articles support direct navigation and are not indexed', async ({ page }) => {
+  for (let number = 2; number <= 5; number++) {
+    const response = await page.goto(`/writing/article-${number}/`);
+    expect(response?.status()).toBe(200);
+    await expect(page.locator('#reading-title')).toHaveText(`Article ${number}`);
+    await expect(page.locator('.reading__body')).toBeEmpty();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  }
+});
+
+test('an empty article opens and returns with the folder transition enabled', async ({ page }) => {
+  await page.goto('/writing/');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible({ timeout: 20000 });
+  const controls = page.getByRole('group', { name: 'Carrusel de artículos' });
+  const next = controls.getByRole('button', { name: 'Siguiente' });
+  await next.focus();
+  await next.press('Enter');
+  const toggle = page.locator('.writing__toggle');
+  await expect(toggle).toBeEnabled({ timeout: 15000 });
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(page).toHaveURL(/\/writing\/article-2\/$/, { timeout: 15000 });
+  await expect(page.locator('.reading-overlay--enhanced')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/writing\/$/);
+  await expect(toggle).toBeFocused();
+  await expect(controls).toContainText('Article 2 · 2 de 5');
+});
+
+test('returning from a directly opened article selects its folder', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/writing/article-3/');
+  await expect(page.locator('.writing__stack--model-ready')).toBeAttached({ timeout: 20000 });
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/writing\/$/);
+  await expect(page.getByRole('group', { name: 'Carrusel de artículos' })).toContainText(
+    'Article 3 · 3 de 5',
+  );
+});
+
+test('keyboard focus stays in the carousel at both ends', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/writing/');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible({ timeout: 20000 });
+  const controls = page.getByRole('group', { name: 'Carrusel de artículos' });
+  const next = controls.getByRole('button', { name: 'Siguiente' });
+  const previous = controls.getByRole('button', { name: 'Anterior' });
+  await next.focus();
+  for (let number = 2; number <= 5; number++) {
+    await page.keyboard.press('ArrowRight');
+    await expect(controls).toContainText(`· ${number} de 5`);
+  }
+  await expect(previous).toBeFocused();
+  for (let number = 4; number >= 1; number--) {
+    await page.keyboard.press('ArrowLeft');
+    await expect(controls).toContainText(`· ${number} de 5`);
+  }
+  await expect(next).toBeFocused();
+});
+
+test('article links remain available when JavaScript is disabled', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.goto('/writing/');
+    const links = page.getByRole('navigation', { name: 'Artículos de Writing' });
+    for (let number = 2; number <= 5; number++) {
+      await expect(links.getByRole('link', { name: `Article ${number}` })).toHaveAttribute(
+        'href',
+        `/writing/article-${number}/`,
+      );
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+test('article links remain available if the 3D model cannot load', async ({ page }) => {
+  await page.route('**/models/EditorialFolder_6docs.glb*', (route) => route.abort());
+  await page.goto('/writing/');
+  await expect(page.locator('.writing__stack--fallback')).toBeVisible({ timeout: 20000 });
+  const links = page.getByRole('navigation', { name: 'Artículos de Writing' });
+  await expect(links.getByRole('link', { name: 'Article 5' })).toBeVisible();
+});

@@ -2,9 +2,9 @@
 
 ## Alcance
 
-El prototipo optativo de desarrollo (`/writing/?folder-preview=1`) permite recorrer cinco carpetas con rueda, botones, flechas del teclado y gesto horizontal táctil. Las copias siguen siendo ejemplos sin artículo asociado; solo `folder_00`, al volver al centro, permite abrir el artículo existente. La vista normal y la compilación de producción conservan una única carpeta.
+El carrusel de `/writing/` permite recorrer las entradas de Writing con rueda, botones accesibles, flechas del teclado y gesto horizontal táctil. Cada carpeta abre su artículo. Las entradas `article-2` a `article-5` son artículos vacíos de ejemplo y reutilizan provisionalmente las imágenes existentes.
 
-Los controles presentan la posición actual y anuncian explícitamente las carpetas de ejemplo. Están disponibles únicamente cuando se carga la escena del prototipo y se eliminan al desmontarla.
+Los controles están ocultos en la vista habitual y aparecen al recibir foco de teclado. La posición actual se anuncia a lectores de pantalla sin mostrarse en la página. Están disponibles cuando se carga la escena y se eliminan al desmontarla.
 
 ## Comportamiento
 
@@ -19,7 +19,7 @@ Los controles presentan la posición actual y anuncian explícitamente las carpe
 - El gesto horizontal mueve el carrusel; los gestos verticales y el zoom táctil permanecen disponibles. Se evita que una pasada horizontal active el artículo por accidente.
 - Se preservan el zoom con Ctrl o Meta, los campos de entrada y los desplazamientos de regiones interiores que puedan consumirlos. Con el artículo abierto o en transición de apertura, el carrusel no captura la rueda. La carpeta original se deshabilita mientras está fuera del centro o desplazándose.
 
-Los parámetros iniciales —separación, sensibilidad, amortiguación y demora de ajuste— se concentran en `src/scripts/writing-carousel-preview.ts` y deberán afinarse con dispositivos físicos. Las carpetas de ejemplo no se pueden abrir; la coordinación editorial completa y la restauración del estado para futuros artículos pertenecen a la fase 4.
+Los parámetros —separación, sensibilidad, amortiguación y demora de ajuste— se concentran en `src/scripts/writing-carousel-preview.ts` y deberán afinarse con dispositivos físicos. Los artículos vacíos pueden editarse en `src/content/writing/`.
 
 ## Ajuste de profundidad
 

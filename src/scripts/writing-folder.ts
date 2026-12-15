@@ -3,8 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadWritingModel } from './writing-model-cache';
 import { createFolderInstance, disposeParsedFolder } from './writing-folder-instance';
 import { createFolderController } from './writing-folder-controller';
-import { createFolderPreview, previewFolders } from './writing-folder-preview';
-import { createCarouselPreview } from './writing-carousel-preview';
+import { createFolderPreview } from './writing-folder-preview';
+import { createCarouselPreview, type CarouselFolder } from './writing-carousel-preview';
 
 declare const __WRITING_DOCUMENT_VERSIONS__: string[];
 
@@ -110,12 +110,12 @@ async function mount(stack: HTMLElement) {
     const { group } = instance;
     const scene = new THREE.Scene();
     scene.add(group);
-    // Development-only prototype: no fake articles or controls in production.
-    const previewEnabled =
-      import.meta.env.DEV && new URLSearchParams(location.search).get('folder-preview') === '1';
+    const folders = JSON.parse(stack.dataset.folders ?? '[]') as CarouselFolder[];
+    const previewEnabled = folders.length > 1;
     const previews: ReturnType<typeof createFolderPreview>[] = [];
     if (previewEnabled) {
-      for (const config of previewFolders) {
+      for (let index = 1; index < folders.length; index++) {
+        const config = { name: folders[index].folderId, x: index * 0.29, z: -0.04, rotationY: 55 };
         const preview = createFolderPreview(folder, config);
         previews.push(preview);
         cleanups.push(() => preview.dispose());
@@ -186,16 +186,13 @@ async function mount(stack: HTMLElement) {
     folderControllers.push(folderController);
     if (previewEnabled && stack.parentElement) {
       for (const preview of previews) {
-        const placeholderToggle = document.createElement('input');
-        placeholderToggle.type = 'checkbox';
         const previewController = createFolderController(
           preview,
           stack,
-          placeholderToggle,
+          toggle,
           paperHit,
           controller.signal,
           invalidate,
-          false,
         );
         previewController.setEnabled(false);
         folderControllers.push(previewController);
@@ -205,6 +202,13 @@ async function mount(stack: HTMLElement) {
         stack,
         toggle,
         [folder.group, ...previews.map((preview) => preview.group)],
+        folders,
+        Math.max(
+          0,
+          folders.findIndex(
+            (item) => new URL(item.href, location.href).pathname === location.pathname,
+          ),
+        ),
         camera,
         gl.domElement,
         invalidate,

@@ -78,17 +78,18 @@ export function createFolderController(
   const exitRotation = new THREE.Quaternion();
   const rotationAxis = new THREE.Vector3(0, 0, 1);
   const update = (time: number, dt: number) => {
+    const checked = enabled && toggle.checked;
     // Keep the cover and spine at their current pose until all sheets return.
-    const holdCover = returning && returningSheets && !toggle.checked && !reduced.matches;
-    const target = toggle.checked
+    const holdCover = returning && returningSheets && !checked && !reduced.matches;
+    const target = checked
       ? motion.selectedOpen
       : previewing
         ? motion.previewOpen
         : hovering || focused
           ? motion.hoverOpen
           : 0;
-    const hoverTarget = hovering || focused || toggle.checked ? 1 : 0;
-    const previewTarget = previewing || toggle.checked ? 1 : 0;
+    const hoverTarget = hovering || focused || checked ? 1 : 0;
+    const previewTarget = previewing || checked ? 1 : 0;
     const frequency = 8 / (motion.hoverDuration / 1000);
     const updateMotion = (state: SmoothMotion, next: number, speed = 1) => {
       if (reduced.matches) {
@@ -101,7 +102,7 @@ export function createFolderController(
     let active = holdCover ? false : updateMotion(opening, target);
     if (!holdCover) active = updateMotion(preview, previewTarget) || active;
     let returnEase = 0;
-    if (toggle.checked) {
+    if (checked) {
       selectionStart ??= time;
       const elapsed = reduced.matches
         ? 1
@@ -152,7 +153,7 @@ export function createFolderController(
         returnStart !== undefined &&
         time - returnStart < motion.exitDuration &&
         (returnDrop > 0.0001 || returnSide > 0.0001)) ||
-      (toggle.checked
+      (checked
         ? selectedDrop < 0.9999 || selectedSide < 0.9999
         : selectedDrop > 0.0001 || selectedSide > 0.0001);
     for (const sheet of sheets) {
@@ -185,7 +186,7 @@ export function createFolderController(
       returning = false;
       if (enabled) stack.dispatchEvent(new Event('writing:return-complete'));
     }
-    if (toggle.checked && selectedDrop === 1 && !exitNotified) {
+    if (checked && selectedDrop === 1 && !exitNotified) {
       exitNotified = true;
       stack.dispatchEvent(new Event('writing:exit-complete'));
     }
@@ -268,6 +269,7 @@ export function createFolderController(
     stack.addEventListener(
       'writing:return',
       () => {
+        if (!enabled) return;
         if (reduced.matches) {
           stack.dispatchEvent(new Event('writing:restore'));
           return;
@@ -296,6 +298,7 @@ export function createFolderController(
     stack.addEventListener(
       'writing:restore',
       () => {
+        if (!enabled) return;
         clearInteraction();
         returning = false;
         returningSheets = false;

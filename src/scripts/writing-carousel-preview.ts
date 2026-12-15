@@ -15,12 +15,15 @@ const clickNavigationDamping = 4.5;
 const wheelPixelsPerFolder = 180;
 const snapDelayMs = 160;
 
-// Development prototype: the only real article is the first folder.
+export type CarouselFolder = { folderId: string; href: string; title: string };
+
 export function createCarouselPreview(
   area: HTMLElement,
   stack: HTMLElement,
   toggle: HTMLInputElement,
   groups: THREE.Group[],
+  folders: CarouselFolder[],
+  initialIndex: number,
   camera: THREE.PerspectiveCamera,
   canvas: HTMLCanvasElement,
   invalidate: () => void,
@@ -32,7 +35,7 @@ export function createCarouselPreview(
   const controls = document.createElement('div');
   controls.className = 'writing-carousel-preview';
   controls.setAttribute('role', 'group');
-  controls.setAttribute('aria-label', 'Carrusel de prueba');
+  controls.setAttribute('aria-label', 'Carrusel de artículos');
   const previous = document.createElement('button');
   previous.type = 'button';
   previous.textContent = 'Anterior';
@@ -46,8 +49,8 @@ export function createCarouselPreview(
   area.append(controls);
   area.classList.add('writing--carousel-preview');
 
-  let position = 0;
-  let target = 0;
+  let position = THREE.MathUtils.clamp(initialIndex, 0, groups.length - 1);
+  let target = position;
   let movementDamping = navigationDamping;
   let active = -1;
   let snapTimer = 0;
@@ -95,14 +98,25 @@ export function createCarouselPreview(
     const index = THREE.MathUtils.clamp(Math.round(position), 0, groups.length - 1);
     if (index !== active) {
       active = index;
-      status.textContent = `Carpeta ${index + 1} de ${groups.length}${index ? ' · ejemplo' : ''}`;
+      status.textContent = `${folders[index].title} · ${index + 1} de ${groups.length}`;
     }
-    previous.disabled = reading || target <= 0;
-    next.disabled = reading || target >= groups.length - 1;
+    const atStart = target <= 0;
+    const atEnd = target >= groups.length - 1;
+    if (!reading && atStart && document.activeElement === previous) next.focus();
+    if (!reading && atEnd && document.activeElement === next) previous.focus();
+    previous.disabled = reading || atStart;
+    next.disabled = reading || atEnd;
     const settled = Number.isInteger(target) && Math.abs(position - target) < 0.01;
-    const originalActive = settled && target === 0;
-    toggle.disabled = !originalActive;
-    stack.toggleAttribute('data-carousel-inactive', !originalActive);
+    toggle.disabled = !settled;
+    stack.toggleAttribute('data-carousel-inactive', !settled);
+    if (settled) {
+      const folder = folders[target];
+      stack.dataset.folderId = folder.folderId;
+      const link = stack.querySelector<HTMLAnchorElement>('.writing__link');
+      if (link) link.href = folder.href;
+      const title = stack.querySelector<HTMLElement>('h1.writing__accessible-title');
+      if (title) title.textContent = folder.title;
+    }
     setActiveFolder(settled ? target : null);
   };
   const setTarget = (value: number, damping = navigationDamping) => {
@@ -264,9 +278,9 @@ export function createCarouselPreview(
       if (
         reading ||
         document.querySelector('.reading-overlay[open]') ||
-        selection.detail.folderId !== 'folder_00' ||
-        target !== 0 ||
-        position >= 0.01
+        selection.detail.folderId !== folders[target]?.folderId ||
+        !Number.isInteger(target) ||
+        Math.abs(position - target) >= 0.01
       ) {
         event.preventDefault();
         return;

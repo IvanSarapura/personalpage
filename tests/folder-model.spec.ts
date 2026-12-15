@@ -301,9 +301,7 @@ test('a failed artwork setup falls back and a later mount can recover', async ({
   await expect(page.locator('.writing__model canvas')).toHaveCount(1);
 });
 
-test('the development preview parameter does not expose copies in the production build', async ({
-  page,
-}) => {
+test('the former preview parameter does not change the production carousel', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/writing/?folder-preview=1');
   const hasWebGL = await page.evaluate(

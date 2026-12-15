@@ -13,7 +13,7 @@ export const previewFolders = [
 // and animation data belong to the original instance and outlive the previews.
 export function createFolderPreview(
   source: FolderInstance,
-  config: (typeof previewFolders)[number],
+  config: { name: string; x: number; z: number; rotationY: number },
 ) {
   const model = source.model.clone(true);
   const sheets = source.sheets.map((sheet) => {
