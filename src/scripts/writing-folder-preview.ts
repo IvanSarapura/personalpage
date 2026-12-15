@@ -5,6 +5,8 @@ import type { FolderInstance } from './writing-folder-instance';
 export const previewFolders = [
   { name: 'folder_01', x: -0.29, z: -0.04, rotationY: 70 },
   { name: 'folder_02', x: 0.29, z: -0.04, rotationY: 55 },
+  { name: 'folder_03', x: 0.58, z: -0.04, rotationY: 55 },
+  { name: 'folder_04', x: 0.87, z: -0.04, rotationY: 55 },
 ] as const;
 
 // Each preview owns its scene graph, mixer and materials. Geometries, textures

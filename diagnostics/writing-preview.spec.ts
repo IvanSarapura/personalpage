@@ -53,13 +53,13 @@ test('wheel, controls and keyboard navigate finite folders without opening examp
   const previous = controls.getByRole('button', { name: 'Anterior' });
   const next = controls.getByRole('button', { name: 'Siguiente' });
   const toggle = page.locator('.writing__toggle');
-  await expect(page.locator('.writing-carousel-preview')).toContainText('Carpeta 1 de 3');
+  await expect(page.locator('.writing-carousel-preview')).toContainText('Carpeta 1 de 5');
   await expect(previous).toBeDisabled();
   const clip = { x: 420, y: 170, width: 450, height: 520 };
   const initial = await page.screenshot({ clip });
   await page.mouse.move(640, 410);
   await page.mouse.wheel(0, 120);
-  await expect(controls).toContainText('Carpeta 2 de 3', { timeout: 5000 });
+  await expect(controls).toContainText('Carpeta 2 de 5', { timeout: 5000 });
   await expect(toggle).toBeDisabled();
   await page.waitForTimeout(1000);
   const moved = await page.screenshot({ clip });
@@ -77,33 +77,42 @@ test('wheel, controls and keyboard navigate finite folders without opening examp
   await expect(toggle).not.toBeChecked();
   await expect(page).toHaveURL(/\/writing\/\?folder-preview=1/);
   await next.click();
-  await expect(controls).toContainText('Carpeta 3 de 3', { timeout: 5000 });
+  await expect(controls).toContainText('Carpeta 3 de 5', { timeout: 5000 });
+  await next.click();
+  await expect(controls).toContainText('Carpeta 4 de 5', { timeout: 5000 });
+  await expect(toggle).toBeDisabled();
+  await next.click();
+  await expect(controls).toContainText('Carpeta 5 de 5', { timeout: 5000 });
   await expect(next).toBeDisabled();
   await previous.focus();
   await page.keyboard.press('ArrowLeft');
-  await expect(controls).toContainText('Carpeta 2 de 3', { timeout: 5000 });
+  await expect(controls).toContainText('Carpeta 4 de 5', { timeout: 5000 });
   await previous.click();
-  await expect(controls).toContainText('Carpeta 1 de 3', { timeout: 5000 });
+  await expect(controls).toContainText('Carpeta 3 de 5', { timeout: 5000 });
+  await previous.click();
+  await expect(controls).toContainText('Carpeta 2 de 5', { timeout: 5000 });
+  await previous.click();
+  await expect(controls).toContainText('Carpeta 1 de 5', { timeout: 5000 });
   await expect(toggle).toBeEnabled({ timeout: 5000 });
   await expect(page).toHaveURL(/\/writing\/\?folder-preview=1/);
   await page.mouse.move(640, 410);
   await page.mouse.wheel(0, 120);
-  await expect(controls).toContainText('Carpeta 2 de 3', { timeout: 5000 });
+  await expect(controls).toContainText('Carpeta 2 de 5', { timeout: 5000 });
   await page.mouse.wheel(0, -120);
-  await expect(controls).toContainText('Carpeta 1 de 3', { timeout: 5000 });
+  await expect(controls).toContainText('Carpeta 1 de 5', { timeout: 5000 });
   await expect(toggle).toBeEnabled({ timeout: 5000 });
   await toggle.focus();
   await page.keyboard.press('Space');
   await expect(page.locator('.reading-overlay--enhanced')).toBeVisible({ timeout: 10000 });
   await page.mouse.wheel(0, 250);
-  await expect(page.locator('.writing-carousel-preview')).toContainText('Carpeta 1 de 3');
+  await expect(page.locator('.writing-carousel-preview')).toContainText('Carpeta 1 de 5');
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/writing\/\?folder-preview=1/);
   await expect(toggle).toBeFocused();
   await expect(toggle).not.toBeChecked();
-  await expect(controls).toContainText('Carpeta 1 de 3');
+  await expect(controls).toContainText('Carpeta 1 de 5');
   await next.click({ timeout: 10000 });
-  await expect(controls).toContainText('Carpeta 2 de 3', { timeout: 10000 });
+  await expect(controls).toContainText('Carpeta 2 de 5', { timeout: 10000 });
 });
 
 test('reduced motion and horizontal touch still permit navigation', async ({ browser }) => {
@@ -129,14 +138,14 @@ test('reduced motion and horizontal touch still permit navigation', async ({ bro
     });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     const controls = page.getByRole('group', { name: 'Carrusel de prueba' });
-    await expect(controls).toContainText('Carpeta 2 de 3', { timeout: 5000 });
+    await expect(controls).toContainText('Carpeta 2 de 5', { timeout: 5000 });
     await expect(page).toHaveURL(/\/writing\/\?folder-preview=1/);
     await page.evaluate(() =>
       window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
     );
-    await expect(controls).toContainText('Carpeta 2 de 3');
+    await expect(controls).toContainText('Carpeta 2 de 5');
     await controls.getByRole('button', { name: 'Anterior' }).click();
-    await expect(controls).toContainText('Carpeta 1 de 3');
+    await expect(controls).toContainText('Carpeta 1 de 5');
     await expect(page.locator('.writing__toggle')).toBeEnabled();
   } finally {
     await context.close();
@@ -156,7 +165,7 @@ test('canceling selection before navigation unlocks the carousel', async ({ page
   await expect(next).toBeEnabled({ timeout: 15000 });
   await next.click();
   await expect(page.getByRole('group', { name: 'Carrusel de prueba' })).toContainText(
-    'Carpeta 2 de 3',
+    'Carpeta 2 de 5',
     { timeout: 10000 },
   );
   await expect(page).toHaveURL(/\/writing\/\?folder-preview=1/);

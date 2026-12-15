@@ -2,13 +2,13 @@
 
 ## Alcance
 
-El prototipo optativo de desarrollo (`/writing/?folder-preview=1`) permite recorrer tres carpetas con rueda, botones, flechas del teclado y gesto horizontal táctil. Las copias siguen siendo ejemplos sin artículo asociado; solo `folder_00`, al volver al centro, permite abrir el artículo existente. La vista normal y la compilación de producción conservan una única carpeta.
+El prototipo optativo de desarrollo (`/writing/?folder-preview=1`) permite recorrer cinco carpetas con rueda, botones, flechas del teclado y gesto horizontal táctil. Las copias siguen siendo ejemplos sin artículo asociado; solo `folder_00`, al volver al centro, permite abrir el artículo existente. La vista normal y la compilación de producción conservan una única carpeta.
 
 Los controles presentan la posición actual y anuncian explícitamente las carpetas de ejemplo. Están disponibles únicamente cuando se carga la escena del prototipo y se eliminan al desmontarla.
 
 ## Comportamiento
 
-- La posición de galería es continua y finita entre 0 y 2. Cada carpeta calcula posición, profundidad y giro desde su distancia al centro, sin alterar las transformaciones internas del GLB. La carpeta centrada permanece en su plano original y las laterales retroceden gradualmente hasta 0,30 unidades de la escena, con perspectiva y sin modificar su color.
+- La posición de galería es continua y finita entre 0 y 4. Cada carpeta calcula posición, profundidad y giro desde su distancia al centro, sin alterar las transformaciones internas del GLB. La carpeta centrada permanece en su plano original y las laterales retroceden gradualmente hasta 0,30 unidades de la escena, con perspectiva y sin modificar su color.
 - Las carpetas laterales giran hacia el centro con ángulos opuestos de hasta 65°. El giro pasa continuamente por cero al cruzar el centro. La forma asimétrica del lomo y las hojas, y la iluminación, pueden producir diferencias visibles entre los lados.
 - La rueda vertical hacia abajo o el desplazamiento horizontal positivo avanzan; el sentido contrario retrocede. Los eventos se normalizan según `deltaMode` y, tras una breve pausa, el objetivo se ajusta a la carpeta más cercana. En los límites no se cancela la rueda si ya no hay desplazamiento posible.
 - El suavizado depende del tiempo transcurrido y utiliza el ciclo de renderizado existente; no se inicia un segundo bucle de animación. Con movimiento reducido se aplica la posición objetivo sin interpolación prolongada.

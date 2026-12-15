@@ -82,7 +82,7 @@ export async function inspectPreviewResources() {
       sharedGeometryDisposedByClone: disposed,
     };
   } finally {
-    previews[1].dispose();
+    previews.slice(1).forEach((preview) => preview.dispose());
     original.dispose();
   }
 }
