@@ -17,6 +17,7 @@ Los controles están ocultos en la vista habitual y aparecen al recibir foco de 
 - La rueda vertical hacia abajo o el desplazamiento horizontal positivo avanzan; el sentido contrario retrocede. Los eventos se normalizan según `deltaMode` y, tras una breve pausa, el objetivo se ajusta a la carpeta más cercana. En los límites no se cancela la rueda si ya no hay desplazamiento posible.
 - El suavizado depende del tiempo transcurrido y utiliza el ciclo de renderizado existente; no se inicia un segundo bucle de animación. Con movimiento reducido se aplica la posición objetivo sin interpolación prolongada.
 - Los botones anterior y siguiente y las flechas izquierda/derecha cuando el grupo de controles tiene foco usan el mismo estado. El estado comunica la carpeta activa mediante una región accesible.
+- En móvil, una fila de puntos bajo la carpeta indica la posición más cercana al centro. Su cantidad se deriva de los artículos y el estado accesible sigue anunciándose en la región existente.
 - El gesto horizontal mueve el carrusel; los gestos verticales y el zoom táctil permanecen disponibles. Se evita que una pasada horizontal active el artículo por accidente.
 - Se preservan el zoom con Ctrl o Meta, los campos de entrada y los desplazamientos de regiones interiores que puedan consumirlos. Con el artículo abierto o en transición de apertura, el carrusel no captura la rueda. La carpeta original se deshabilita mientras está fuera del centro o desplazándose.
 

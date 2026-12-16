@@ -239,6 +239,10 @@ test('reduced motion and horizontal touch still permit navigation', async ({ bro
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     const controls = page.getByRole('group', { name: 'Carrusel de artículos' });
     await expect(controls).toContainText('· 2 de 5', { timeout: 5000 });
+    await expect(page.locator('.writing__carousel-indicators span').nth(1)).toHaveAttribute(
+      'data-active',
+      '',
+    );
     await expect(page).toHaveURL(/\/writing\/$/);
     await page.evaluate(() =>
       window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),

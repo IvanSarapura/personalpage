@@ -51,6 +51,15 @@ export function createCarouselPreview(
   controls.append(previous, status, next);
   area.append(controls);
   area.classList.add('writing--carousel-preview');
+  const indicators = document.createElement('div');
+  indicators.className = 'writing__carousel-indicators';
+  indicators.setAttribute('aria-hidden', 'true');
+  const dots = groups.map(() => {
+    const dot = document.createElement('span');
+    indicators.append(dot);
+    return dot;
+  });
+  stack.append(indicators);
 
   let position = THREE.MathUtils.clamp(initialIndex, 0, groups.length - 1);
   let target = position;
@@ -102,6 +111,7 @@ export function createCarouselPreview(
     if (index !== active) {
       active = index;
       status.textContent = `${folders[index].title} · ${index + 1} de ${groups.length}`;
+      dots.forEach((dot, dotIndex) => dot.toggleAttribute('data-active', dotIndex === index));
     }
     const atStart = target <= 0;
     const atEnd = target >= groups.length - 1;
@@ -363,6 +373,7 @@ export function createCarouselPreview(
     dispose() {
       window.clearTimeout(snapTimer);
       controls.remove();
+      indicators.remove();
       area.classList.remove('writing--carousel-preview');
       area.classList.remove('writing--folder-hover');
       stack.removeAttribute('data-carousel-inactive');

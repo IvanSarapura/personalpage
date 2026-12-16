@@ -1,5 +1,44 @@
 import { expect, test } from '@playwright/test';
 
+test('mobile indicators follow the active folder and remain hidden on desktop', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/writing/');
+  await expect(page.locator('.writing__stack--model-ready')).toBeVisible({ timeout: 20000 });
+  const indicators = page.locator('.writing__carousel-indicators');
+  const dots = indicators.locator('span');
+  await expect(indicators).toBeVisible();
+  await expect(indicators).toHaveAttribute('aria-hidden', 'true');
+  await expect(dots).toHaveCount(5);
+  await expect(dots.nth(0)).toHaveAttribute('data-active', '');
+  const controls = page.getByRole('group', { name: 'Carrusel de artículos' });
+  const next = controls.getByRole('button', { name: 'Siguiente' });
+  await next.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(controls).toContainText('Article 2 · 2 de 5');
+  await expect(dots.nth(1)).toHaveAttribute('data-active', '');
+  await expect(indicators.locator('[data-active]')).toHaveCount(1);
+  const toggle = page.locator('.writing__toggle');
+  await expect(toggle).toBeEnabled();
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(page).toHaveURL(/\/writing\/article-2\/$/);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/writing\/$/);
+  await expect(dots.nth(1)).toHaveAttribute('data-active', '');
+  await page.setViewportSize({ width: 390, height: 500 });
+  const stackBox = await page.locator('.writing__stack').boundingBox();
+  const dotsBox = await indicators.boundingBox();
+  expect(stackBox).not.toBeNull();
+  expect(dotsBox).not.toBeNull();
+  expect(dotsBox!.y).toBeGreaterThan(stackBox!.y + stackBox!.height);
+  expect(dotsBox!.y + dotsBox!.height).toBeLessThanOrEqual(500);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(indicators).toBeHidden();
+});
+
 test('each folder opens its article and returns to the selected folder', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/writing/');
