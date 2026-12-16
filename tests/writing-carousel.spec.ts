@@ -34,6 +34,46 @@ for (const viewport of [
   });
 }
 
+test('the selected folder cannot open until the entrance finishes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const stack = document.querySelector<HTMLElement>(
+        '.writing__stack--model-ready[data-carousel-entering]',
+      );
+      if (!stack) return;
+      observer.disconnect();
+      const toggle = stack.querySelector<HTMLInputElement>('.writing__toggle')!;
+      const blocked = !stack.dispatchEvent(
+        new CustomEvent('writing:select', {
+          cancelable: true,
+          detail: { folderId: stack.dataset.folderId },
+        }),
+      );
+      stack.querySelector<HTMLElement>('.writing__paper-hit')?.click();
+      document.documentElement.dataset.openBlocked = String(
+        toggle.disabled &&
+          !toggle.checked &&
+          blocked &&
+          stack.hasAttribute('data-carousel-entering'),
+      );
+    });
+    observer.observe(document, { subtree: true, childList: true, attributes: true });
+  });
+  await page.goto('/writing/');
+  await expect(page.locator('html')).toHaveAttribute('data-open-blocked', 'true', {
+    timeout: 20000,
+  });
+  await expect(page).toHaveURL(/\/writing\/$/);
+  const toggle = page.locator('.writing__toggle');
+  await expect(toggle).toBeEnabled({ timeout: 15000 });
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(page).toHaveURL(/\/writing\/the-culture-of-technology-events\/$/, {
+    timeout: 15000,
+  });
+});
+
 test('navigation interrupts the entrance and selects the requested folder', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.addInitScript(() => {

@@ -9,6 +9,7 @@ import { createCarouselPreview, type CarouselFolder } from './writing-carousel-p
 declare const __WRITING_DOCUMENT_VERSIONS__: string[];
 const entranceDuration = 1450;
 const entranceStagger = 75;
+const accelerateEntrance = (progress: number) => progress + 0.18 * progress * (1 - progress);
 
 async function loadDocumentArtwork(number: '01' | '02', version: string, source: string | null) {
   const image = new Image();
@@ -184,16 +185,16 @@ async function mount(stack: HTMLElement) {
       if (entranceActive) {
         if (!entranceStart) entranceStart = time;
         const elapsed = time - entranceStart;
-        const positionProgress = THREE.MathUtils.clamp(elapsed / entranceDuration, 0, 1);
+        const positionProgress = accelerateEntrance(
+          THREE.MathUtils.clamp(elapsed / entranceDuration, 0, 1),
+        );
         carousel?.setEntranceOffset(
           1 - THREE.MathUtils.smootherstep(positionProgress, 0.2, 1),
           1 - THREE.MathUtils.smootherstep(positionProgress, 0.4, 1),
         );
         entranceGroups.forEach((entranceGroup, index) => {
-          const progress = THREE.MathUtils.clamp(
-            (elapsed - index * entranceStagger) / entranceDuration,
-            0,
-            1,
+          const progress = accelerateEntrance(
+            THREE.MathUtils.clamp((elapsed - index * entranceStagger) / entranceDuration, 0, 1),
           );
           const remaining = 1 - THREE.MathUtils.smootherstep(progress, 0, 1);
           entranceGroup.position.set(entranceOffsetX * remaining, entranceOffsetY * remaining, 0);
@@ -224,6 +225,7 @@ async function mount(stack: HTMLElement) {
         carousel?.setEntranceTurn(index, 0);
       });
       stack.removeAttribute('data-carousel-entering');
+      carousel?.refreshControls();
       invalidate();
     };
     cleanups.push(() => cancelAnimationFrame(frame));
@@ -364,8 +366,10 @@ async function mount(stack: HTMLElement) {
         entranceGroup.position.set(entranceOffsetX, entranceOffsetY, 0),
       );
       entranceActive = entranceOffsetY < 0;
-      if (entranceActive) stack.setAttribute('data-carousel-entering', '');
-      else {
+      if (entranceActive) {
+        stack.setAttribute('data-carousel-entering', '');
+        carousel?.refreshControls();
+      } else {
         carousel?.setEntranceOffset(0);
         carousel?.update(0);
         entranceGroups.forEach((entranceGroup, index) => {

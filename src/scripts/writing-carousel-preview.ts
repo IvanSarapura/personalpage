@@ -126,8 +126,9 @@ export function createCarouselPreview(
     previous.disabled = reading || atStart;
     next.disabled = reading || atEnd;
     const settled = Number.isInteger(target) && Math.abs(position - target) < 0.01;
-    toggle.disabled = !settled;
-    stack.toggleAttribute('data-carousel-inactive', !settled);
+    const selectable = settled && !isEntering();
+    toggle.disabled = !selectable;
+    stack.toggleAttribute('data-carousel-inactive', !selectable);
     if (settled) {
       const folder = folders[target];
       stack.dataset.folderId = folder.folderId;
@@ -136,7 +137,7 @@ export function createCarouselPreview(
       const title = stack.querySelector<HTMLElement>('h1.writing__accessible-title');
       if (title) title.textContent = folder.title;
     }
-    setActiveFolder(settled ? target : null);
+    setActiveFolder(selectable ? target : null);
   };
   const setTarget = (value: number, damping = navigationDamping) => {
     if (blocked()) return false;
@@ -223,6 +224,7 @@ export function createCarouselPreview(
     (event) => {
       entranceHit = null;
       if (isEntering() && !blocked()) {
+        if (event.target instanceof Element && event.target.closest('.writing__stack')) return;
         entranceHit = findFolder(event);
         finishEntrance();
       }
@@ -281,6 +283,15 @@ export function createCarouselPreview(
   area.addEventListener(
     'click',
     (event) => {
+      if (
+        isEntering() &&
+        event.target instanceof Element &&
+        event.target.closest('.writing__stack')
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (suppressClick) {
         suppressClick = false;
         entranceHit = null;
@@ -302,9 +313,9 @@ export function createCarouselPreview(
   stack.addEventListener(
     'writing:select',
     (event) => {
-      finishEntrance();
       const selection = event as CustomEvent<{ folderId: string }>;
       if (
+        isEntering() ||
         reading ||
         document.querySelector('.reading-overlay[open]') ||
         selection.detail.folderId !== folders[target]?.folderId ||
@@ -340,6 +351,7 @@ export function createCarouselPreview(
   );
   updateControls();
   return {
+    refreshControls: updateControls,
     setEntranceTurn(index: number, angle: number) {
       entranceTurns[index] = angle;
     },
