@@ -76,25 +76,25 @@ La exportación fue planteada con modificadores evaluados, UVs, normales, tangen
 
 ### 4.2. Nodos esperados y responsabilidades
 
-| Nodo | Responsabilidad |
-|---|---|
-| `Hook_Mount` | Raíz/punto de montaje del conjunto exportado |
-| `Hook_Root` | Pivote del gancho |
-| `SM_Core.001` | Componente metálico central |
-| `SM_Ring.002` | Anillo metálico |
-| `SM_LowerHook.002` | Gancho inferior |
-| `SM_UpperRing.003` | Anillo superior alrededor del cual pasa la tela |
-| `Card_Pivot` | Pivote de la credencial |
-| `SM_Card` | Malla de la tarjeta y su diseño |
-| `Strap_Anchor` | Referencia de anclaje de la cinta |
-| `Strap_End` | Pieza textil corta y plegada alrededor del anillo |
-| `Strap_Join` | Referencia central entre los dos extremos de la cinta |
-| `Strap_Join_Front` | Centro de un extremo de la cinta principal |
-| `Strap_Join_Back` | Centro del otro extremo |
-| `Strap_End_Stitching` | Costuras tridimensionales, hijas del Strap_End |
-| `Strap_End_LateralEdges` | Cierre de los bordes longitudinales del Strap_End |
-| `Strap_Main_Reference` | Cinta principal estática de referencia |
-| `Strap_Main_Reference_LateralEdges` | Cierre lateral de la cinta de referencia |
+| Nodo                                | Responsabilidad                                       |
+| ----------------------------------- | ----------------------------------------------------- |
+| `Hook_Mount`                        | Raíz/punto de montaje del conjunto exportado          |
+| `Hook_Root`                         | Pivote del gancho                                     |
+| `SM_Core.001`                       | Componente metálico central                           |
+| `SM_Ring.002`                       | Anillo metálico                                       |
+| `SM_LowerHook.002`                  | Gancho inferior                                       |
+| `SM_UpperRing.003`                  | Anillo superior alrededor del cual pasa la tela       |
+| `Card_Pivot`                        | Pivote de la credencial                               |
+| `SM_Card`                           | Malla de la tarjeta y su diseño                       |
+| `Strap_Anchor`                      | Referencia de anclaje de la cinta                     |
+| `Strap_End`                         | Pieza textil corta y plegada alrededor del anillo     |
+| `Strap_Join`                        | Referencia central entre los dos extremos de la cinta |
+| `Strap_Join_Front`                  | Centro de un extremo de la cinta principal            |
+| `Strap_Join_Back`                   | Centro del otro extremo                               |
+| `Strap_End_Stitching`               | Costuras tridimensionales, hijas del Strap_End        |
+| `Strap_End_LateralEdges`            | Cierre de los bordes longitudinales del Strap_End     |
+| `Strap_Main_Reference`              | Cinta principal estática de referencia                |
+| `Strap_Main_Reference_LateralEdges` | Cierre lateral de la cinta de referencia              |
 
 Jerarquía de referencia del proyecto de Blender (verificar la exportada):
 
@@ -120,17 +120,17 @@ La cinta principal y su borde lateral se exportan únicamente en la versión de 
 
 ### 4.3. Dimensiones, sistemas de coordenadas y topología
 
-| Parámetro | Valor de referencia en Blender |
-|---|---:|
-| Ancho de ambas piezas | 0.104 |
-| Espesor de tela | 0.0012 |
-| Solidify offset | 0 |
-| Separación entre centros Front/Back | 0.0026 |
-| Strap_End, malla base | 555 vértices / 440 quads (111 filas × 5 vértices) |
-| Strap_Main_Reference, malla base | 885 vértices / 704 quads (177 filas × 5 vértices) |
-| Longitud desplegada aproximada del Strap_End | 0.182406 |
-| Altura recta propuesta de cinta principal | 1.248 |
-| Radio propuesto de retorno superior | 0.156 |
+| Parámetro                                    |                    Valor de referencia en Blender |
+| -------------------------------------------- | ------------------------------------------------: |
+| Ancho de ambas piezas                        |                                             0.104 |
+| Espesor de tela                              |                                            0.0012 |
+| Solidify offset                              |                                                 0 |
+| Separación entre centros Front/Back          |                                            0.0026 |
+| Strap_End, malla base                        | 555 vértices / 440 quads (111 filas × 5 vértices) |
+| Strap_Main_Reference, malla base             | 885 vértices / 704 quads (177 filas × 5 vértices) |
+| Longitud desplegada aproximada del Strap_End |                                          0.182406 |
+| Altura recta propuesta de cinta principal    |                                             1.248 |
+| Radio propuesto de retorno superior          |                                             0.156 |
 
 En el sistema local original de `Strap_End`, los Empties se definieron como:
 
@@ -226,7 +226,7 @@ Representación conceptual:
 // Coordenadas locales de la cinta. No es código completo.
 const across = (j / widthSegments - 0.5) * width;
 const front = center + across * widthAxis + (thickness / 2) * normal;
-const back  = center + across * widthAxis - (thickness / 2) * normal;
+const back = center + across * widthAxis - (thickness / 2) * normal;
 ```
 
 En código real, utilizar `Vector3` o arrays sin asignaciones innecesarias y operaciones vectoriales explícitas. Generar índices una sola vez; invertir el winding de la cara posterior. Asignar grupos/materiales distintos a frente, reverso y laterales; duplicar vértices en bordes donde sean necesarias normales, tangentes o UV distintas. Mantener las dos terminaciones transversales **sin tapas** porque conectan con `Strap_End` y ya se comprobó que las tapas producían una línea artificial.
@@ -273,32 +273,32 @@ Actualizar bounding sphere/box cuando sea necesario o desactivar frustum culling
 
 El tejido se diseñó como poliéster negro con un patrón entrelazado simple. Se ajustó a fibras más grandes y a un color más oscuro. Valores de referencia finales del material procedural:
 
-| Propiedad | Valor |
-|---|---:|
-| Densidad de entramado | 40 celdas por ancho |
-| Color de fibra oscuro (RGB lineal Blender) | `(0.001, 0.001, 0.001)` |
-| Color de fibra claro (RGB lineal Blender) | `(0.006, 0.006, 0.007)` |
-| Metallic | 0 |
-| Roughness | 0.64 |
-| Sheen Weight | 0.08 |
-| Specular IOR Level de Blender | 0.30 |
-| Bump Strength / Distance del material original | 0.40 / 0.00022 |
-| Ancho / transición del borde textil | 0.020 / 0.015 del ancho |
-| Oscurecimiento del borde | 30 % |
-| Relieve relativo del borde | 75 % |
+| Propiedad                                      |                   Valor |
+| ---------------------------------------------- | ----------------------: |
+| Densidad de entramado                          |     40 celdas por ancho |
+| Color de fibra oscuro (RGB lineal Blender)     | `(0.001, 0.001, 0.001)` |
+| Color de fibra claro (RGB lineal Blender)      | `(0.006, 0.006, 0.007)` |
+| Metallic                                       |                       0 |
+| Roughness                                      |                    0.64 |
+| Sheen Weight                                   |                    0.08 |
+| Specular IOR Level de Blender                  |                    0.30 |
+| Bump Strength / Distance del material original |          0.40 / 0.00022 |
+| Ancho / transición del borde textil            | 0.020 / 0.015 del ancho |
+| Oscurecimiento del borde                       |                    30 % |
+| Relieve relativo del borde                     |                    75 % |
 
 Los colores lineales no son códigos hex sRGB. El mapa normal ya incorpora el baking del relieve, por lo que no hay que volver a multiplicarlo por el Bump Strength original. El material final de exportación usa fuerza normal uniforme (inicialmente 1), sin reducción localizada de relieve en el borde; esto fue una simplificación consciente. No trasladar `Specular IOR Level` literalmente a `specularIntensity` sin verificar la conversión. Preferir copiar los materiales ya interpretados por GLTFLoader.
 
 ### 7.2. Texturas y escalas
 
-| Archivo | Uso |
-|---|---|
-| `fabric_basecolor.png` | Tile del tejido central, sin bordes ni estampado, 256 × 256 previstos, sRGB |
-| `fabric_normal.png` | Tile de microrrelieve, tangent-space +Y (OpenGL), 256 × 256 previstos, datos lineales |
-| `fabric_final.png` | Composición del tejido negro y bordes oscuros, repetible en V |
-| `fabric_printed_front.png` | Tejido, bordes y estampado delantero, repetible en V |
-| `fabric_printed_back.png` | Composición posterior con orientación del estampado ya corregida |
-| `strap_print.png` | PNG transparente independiente, sin fondo ni fibras |
+| Archivo                      | Uso                                                                                             |
+| ---------------------------- | ----------------------------------------------------------------------------------------------- |
+| `fabric_basecolor.png`       | Tile del tejido central, sin bordes ni estampado, 256 × 256 previstos, sRGB                     |
+| `fabric_normal.png`          | Tile de microrrelieve, tangent-space +Y (OpenGL), 256 × 256 previstos, datos lineales           |
+| `fabric_final.png`           | Composición del tejido negro y bordes oscuros, repetible en V                                   |
+| `fabric_printed_front.png`   | Tejido, bordes y estampado delantero, repetible en V                                            |
+| `fabric_printed_back.png`    | Composición posterior con orientación del estampado ya corregida                                |
+| `strap_print.png`            | PNG transparente independiente, sin fondo ni fibras                                             |
 | `fabric_texture_config.json` | Metadatos reales del baking: `width`, `height`, `repeat_length`, `uv_scale_v` por textura final |
 
 Los mapas base y normal se generaron para un período completo de dos celdas del patrón checker. Para densidad 40, la repetición esperada es 20 en U y 20 por cada unidad métrica V. Verificar los valores reales en GLB y metadata. La rugosidad es constante y no requiere un mapa de imagen.
@@ -397,19 +397,19 @@ Si la integración no usa React, utilizar clases o funciones TypeScript equivale
 
 Los siguientes umbrales son objetivos iniciales propuestos, no mediciones previas ni garantías. Ajustarlos al tamaño real de escena y documentar la razón. Medir en el mismo espacio de coordenadas.
 
-| Área | Criterio |
-|---|---|
-| Assets | No faltan nodos funcionales, no aparecen copias experimentales; credencial y costuras visibles |
-| Unión | Error de coincidencia de cada borde extremo idealmente ≤ 1 % del ancho (objetivo más estricto: dentro del espesor o menor); sin abertura visible bajo los ángulos de cámara previstos |
-| Ancho | Secciones mantienen aproximadamente el ancho de reposo (objetivo ≤ 1 % de error para ribbon geométrico sin flexión transversal) |
-| Espesor | Se mantiene el espesor de referencia; paredes laterales continuas y sin tapas en las uniones |
-| Longitud | No crece con el tiempo ni durante arrastres sostenidos; objetivo inicial de error relativo en recorrido físico ≤ 1–2 % en condiciones normales, medir también durante esfuerzos máximos |
-| Orientación | Frames ortonormales, sin saltos injustificados de signo, NaN ni torsiones abruptas; transiciones suaves en ambos extremos |
-| Textura | Densidad de fibras estable, UV de material fijo, estampado legible en ambas caras, sin desplazamientos al deformarse |
-| Física | Reposo estable, caída y oscilación amortiguada, arrastre limitado por la cinta, liberación con inercia y recuperación sin explosiones numéricas |
-| Colisiones | No hay penetraciones visibles persistentes con la tarjeta/gancho en interacciones normales; limitaciones de autocolisión documentadas |
-| Rendimiento | Objetivo de 60 FPS en desktop razonable y modo degradado fluido en móvil; medir en dispositivos reales antes de afirmar una cifra |
-| Lifecycle | No hay acumulación de listeners, cuerpos, texturas o geometrías al montar/desmontar o redimensionar |
+| Área        | Criterio                                                                                                                                                                                |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Assets      | No faltan nodos funcionales, no aparecen copias experimentales; credencial y costuras visibles                                                                                          |
+| Unión       | Error de coincidencia de cada borde extremo idealmente ≤ 1 % del ancho (objetivo más estricto: dentro del espesor o menor); sin abertura visible bajo los ángulos de cámara previstos   |
+| Ancho       | Secciones mantienen aproximadamente el ancho de reposo (objetivo ≤ 1 % de error para ribbon geométrico sin flexión transversal)                                                         |
+| Espesor     | Se mantiene el espesor de referencia; paredes laterales continuas y sin tapas en las uniones                                                                                            |
+| Longitud    | No crece con el tiempo ni durante arrastres sostenidos; objetivo inicial de error relativo en recorrido físico ≤ 1–2 % en condiciones normales, medir también durante esfuerzos máximos |
+| Orientación | Frames ortonormales, sin saltos injustificados de signo, NaN ni torsiones abruptas; transiciones suaves en ambos extremos                                                               |
+| Textura     | Densidad de fibras estable, UV de material fijo, estampado legible en ambas caras, sin desplazamientos al deformarse                                                                    |
+| Física      | Reposo estable, caída y oscilación amortiguada, arrastre limitado por la cinta, liberación con inercia y recuperación sin explosiones numéricas                                         |
+| Colisiones  | No hay penetraciones visibles persistentes con la tarjeta/gancho en interacciones normales; limitaciones de autocolisión documentadas                                                   |
+| Rendimiento | Objetivo de 60 FPS en desktop razonable y modo degradado fluido en móvil; medir en dispositivos reales antes de afirmar una cifra                                                       |
+| Lifecycle   | No hay acumulación de listeners, cuerpos, texturas o geometrías al montar/desmontar o redimensionar                                                                                     |
 
 Pruebas unitarias sugeridas: muestreo por distancia acumulada; posiciones de extremos; ancho de cada fila; winding y normales; frame con tangente vertical/opuesta; continuidad temporal; UV sin cambios tras deformación; transformación mundo/local con rotación de padres; detección de anclajes faltantes. Pruebas de integración: reposo prolongado, arrastre suave, arrastre rápido, liberación, cruce lateral, rotación, resize, touch, pérdida de foco, cambio de estampado y desmontaje. Utilizar las herramientas de prueba ya disponibles en el repositorio.
 
