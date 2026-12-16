@@ -254,6 +254,45 @@ test('shows the loading state when navigating to Writing from another page', asy
   }
 });
 
+test('the fallback is hidden at the moment Writing replaces About', async ({ page }) => {
+  await page.goto('/about/');
+  const hasWebGL = await page.evaluate(
+    () => !!document.createElement('canvas').getContext('webgl2'),
+  );
+  test.skip(!hasWebGL, 'WebGL2 is unavailable in this browser environment');
+  await page.evaluate(() => {
+    document.addEventListener('astro:after-swap', () => {
+      const cover = document.querySelector<HTMLElement>('.writing__fallback');
+      const loading = document.querySelector<HTMLElement>('.writing__loading');
+      if (!cover || !loading) return;
+      (window as Window & { writingSwapState?: object }).writingSwapState = {
+        marked: document.documentElement.classList.contains('writing-js'),
+        cover: getComputedStyle(cover).visibility,
+        loading: getComputedStyle(loading).display,
+      };
+    });
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/models/EditorialFolder_6docs.glb*', async (route) => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.getByRole('link', { name: 'Writing', exact: true }).click();
+    await expect(page).toHaveURL(/\/writing\/$/);
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as Window & { writingSwapState?: object }).writingSwapState),
+      )
+      .toEqual({ marked: true, cover: 'hidden', loading: 'grid' });
+    await expect(page.locator('.writing__fallback')).toBeHidden();
+    await expect(page.locator('.writing__loading')).toBeVisible();
+  } finally {
+    release();
+  }
+});
+
 test('the embedded paper and grain textures match the Blender source PNGs', async ({ page }) => {
   await page.goto('/writing/');
   const matches = await page.evaluate(async () => {
