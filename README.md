@@ -1,6 +1,6 @@
-# Portfolio personal
+# C-Writing
 
-Base de un sitio personal construido con Astro y TypeScript. La página inicial es una estructura provisional; el contenido y la identidad visual están pendientes de definición.
+Un espacio de práctica para explorar implementaciones web, experiencias interactivas y animaciones, construido con Astro y TypeScript.
 
 ## Requisitos y comandos
 

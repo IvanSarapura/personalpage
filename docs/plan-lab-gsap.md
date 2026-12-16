@@ -4,7 +4,7 @@ Estado: propuesta técnica; no se ha implementado ni se ha confirmado todavía l
 
 ## Objetivo y alcance
 
-Crear `/lab/` como catálogo de experimentos de Iván con las vistas Wheel, List y Grid, inspirado en [Lab de Carter Ogunsola](https://carterogunsola.com/lab). Debe funcionar en móvil y escritorio, con ratón, táctil y teclado; respetar movimiento reducido; y conservar una presentación legible sin JavaScript. El contenido, los vídeos, las imágenes y las URLs deben ser propios o estar autorizados: la licencia de GSAP no concede derechos sobre los recursos de la referencia.
+Crear `/lab/` como catálogo de experimentos de C-Writing con las vistas Wheel, List y Grid, inspirado en [Lab de Carter Ogunsola](https://carterogunsola.com/lab). Debe funcionar en móvil y escritorio, con ratón, táctil y teclado; respetar movimiento reducido; y conservar una presentación legible sin JavaScript. El contenido, los vídeos, las imágenes y las URLs deben ser propios o estar autorizados: la licencia de GSAP no concede derechos sobre los recursos de la referencia.
 
 ### Lo que se ha comprobado
 
@@ -34,7 +34,7 @@ Crear `/lab/` como catálogo de experimentos de Iván con las vistas Wheel, List
 
 **Referencias:** [Astro routing](https://docs.astro.build/en/guides/routing/), [componentes](https://docs.astro.build/en/basics/astro-components/), [instalación GSAP](https://gsap.com/docs/v3/Installation/).
 
-**Verificación:** build produce una sola ruta `/lab/`; lista visible con JavaScript bloqueado; HTML no contiene enlaces falsos; lint y Astro check sin errores. **Evitar:** reutilizar textos, imágenes, nombres o enlaces de terceros como contenido de Iván; duplicar tarjetas interactivas para simular infinitud.
+**Verificación:** build produce una sola ruta `/lab/`; lista visible con JavaScript bloqueado; HTML no contiene enlaces falsos; lint y Astro check sin errores. **Evitar:** reutilizar textos, imágenes, nombres o enlaces de terceros como contenido de C-Writing; duplicar tarjetas interactivas para simular infinitud.
 
 ## Fase 2 — Layout y estados
 

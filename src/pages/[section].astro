@@ -10,9 +10,12 @@ const { section = '' } = Astro.params;
 const title = section.charAt(0).toUpperCase() + section.slice(1);
 ---
 
-<Layout title={`${title} | Iván Sarapura`} description={`${title} — portfolio de Iván Sarapura.`}>
+<Layout
+  title={`${title} | C-Writing`}
+  description={`${title} — C-Writing, un espacio de experimentación web.`}
+>
   <main id="main-content" class="page-content" tabindex="-1">
-    <p class="page-label">Iván Sarapura</p>
+    <p class="page-label">C-Writing</p>
     <h1>{title}</h1>
   </main>
 </Layout>

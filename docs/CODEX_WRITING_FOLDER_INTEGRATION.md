@@ -2,7 +2,7 @@
 
 ## 1. Encargo y contexto
 
-Trabajá sobre el repositorio `IvanSarapura/personalpage` (https://github.com/IvanSarapura/personalpage), específicamente en la sección `/writing/`. El objetivo es reemplazar la representación anterior del folder por el nuevo modelo tridimensional creado en Blender, `EditorialFolder_6docs.glb`, sin perder el diseño, contenido, comportamiento de navegación ni identidad editorial que ya tiene la página.
+Trabajá sobre el repositorio de C-Writing, específicamente en la sección `/writing/`. El objetivo es reemplazar la representación anterior del folder por el nuevo modelo tridimensional creado en Blender, `EditorialFolder_6docs.glb`, sin perder el diseño, contenido, comportamiento de navegación ni identidad editorial que ya tiene la página.
 
 Referencias:
 
@@ -229,7 +229,7 @@ Al terminar, explicar brevemente qué componentes existentes se adaptaron, qué 
 
 ## Referencias técnicas
 
-- Repositorio y convenciones: https://github.com/IvanSarapura/personalpage ; https://github.com/IvanSarapura/personalpage/blob/main/AGENTS.md ; https://github.com/IvanSarapura/personalpage/blob/main/package.json
+- Repositorio y convenciones: archivos locales [AGENTS.md](../AGENTS.md) y [package.json](../package.json)
 - Three.js: https://threejs.org/docs/ (GLTFLoader, AnimationMixer, AnimationAction, LightShadow, Texture, MeshPhysicalMaterial).
 - Sombras: https://threejs.org/manual/en/shadows.html
 - Validación glTF: https://github.khronos.org/glTF-Validator/

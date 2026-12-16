@@ -2,7 +2,7 @@
 
 > Estado posterior: se incorporaron para desarrollo local los archivos del fork `tag.glb` y `band.jpg`. Sus condiciones de licencia siguen sin confirmarse; su incorporación no demuestra derechos de publicación o redistribución.
 
-> Actualización: se inspeccionó el [fork proporcionado](https://github.com/IvanSarapura/LanyardVercel) en el commit `8ee58b7d9b3be9fe07e5e6d9444739e86e1576a1`. La sección «Análisis del fork» complementa los límites originales indicados a continuación: el fork aporta código y recursos verificables, aunque no demuestra por sí solo el estado exacto del sandbox original.
+> Actualización: se inspeccionó el fork proporcionado en el commit `8ee58b7d9b3be9fe07e5e6d9444739e86e1576a1`. La sección «Análisis del fork» complementa los límites originales indicados a continuación: el fork aporta código y recursos verificables, aunque no demuestra por sí solo el estado exacto del sandbox original.
 
 ## Alcance y estado
 
@@ -53,7 +53,7 @@ La investigación del artículo y del estado actual del proyecto queda registrad
 
 ## Análisis del fork proporcionado
 
-La revisión corresponde al [repositorio LanyardVercel](https://github.com/IvanSarapura/LanyardVercel), commit `8ee58b7d9b3be9fe07e5e6d9444739e86e1576a1`. El README indica que se creó con CodeSandbox. La procedencia declarada por el usuario lo vincula con la referencia solicitada, pero no se pudo comparar directamente con el sandbox `2vsq8k` ni verificar su historial anterior a este commit inicial.
+La revisión corresponde al repositorio LanyardVercel, commit `8ee58b7d9b3be9fe07e5e6d9444739e86e1576a1`. El README indica que se creó con CodeSandbox. La procedencia declarada por el usuario lo vincula con la referencia solicitada, pero no se pudo comparar directamente con el sandbox `2vsq8k` ni verificar su historial anterior a este commit inicial.
 
 ### Estructura y ejecución
 
