@@ -29,6 +29,8 @@ export function createCarouselPreview(
   camera: THREE.PerspectiveCamera,
   canvas: HTMLCanvasElement,
   invalidate: () => void,
+  isEntering: () => boolean,
+  finishEntrance: () => void,
   setActiveFolder: (index: number | null) => void,
   signal: AbortSignal,
 ) {
@@ -62,12 +64,16 @@ export function createCarouselPreview(
   stack.append(indicators);
 
   let position = THREE.MathUtils.clamp(initialIndex, 0, groups.length - 1);
+  let entranceOffset = 0;
+  let entranceRotationOffset = 0;
+  const entranceTurns = groups.map(() => 0);
   let target = position;
   let movementDamping = navigationDamping;
   let active = -1;
   let snapTimer = 0;
   let touch: { id: number; x: number; y: number; lastX: number; horizontal: boolean } | undefined;
   let suppressClick = false;
+  let entranceHit: number | null = null;
   let reading = false;
   let hovered: number | null = null;
   const hoverProgress = groups.map(() => 0);
@@ -134,6 +140,7 @@ export function createCarouselPreview(
   };
   const setTarget = (value: number, damping = navigationDamping) => {
     if (blocked()) return false;
+    finishEntrance();
     const nextTarget = THREE.MathUtils.clamp(value, 0, groups.length - 1);
     if (nextTarget === target) return false;
     setHovered(null);
@@ -214,6 +221,11 @@ export function createCarouselPreview(
   area.addEventListener(
     'pointerdown',
     (event) => {
+      entranceHit = null;
+      if (isEntering() && !blocked()) {
+        entranceHit = findFolder(event);
+        finishEntrance();
+      }
       if (
         event.pointerType !== 'touch' ||
         blocked() ||
@@ -236,7 +248,7 @@ export function createCarouselPreview(
     (event) => {
       if (event.pointerType === 'mouse' && canHover.matches && !event.buttons) {
         const settled = Number.isInteger(target) && Math.abs(position - target) < 0.01;
-        const index = settled ? findFolder(event) : -1;
+        const index = settled && !isEntering() ? findFolder(event) : -1;
         setHovered(index >= 0 && index !== target ? index : null);
       }
       if (!touch || touch.id !== event.pointerId || blocked()) return;
@@ -271,11 +283,13 @@ export function createCarouselPreview(
     (event) => {
       if (suppressClick) {
         suppressClick = false;
+        entranceHit = null;
         event.preventDefault();
         event.stopPropagation();
         return;
       }
-      const index = findFolder(event);
+      const index = entranceHit ?? findFolder(event);
+      entranceHit = null;
       if (index < 0 || index === Math.round(position)) return;
       window.clearTimeout(snapTimer);
       setTarget(index, clickNavigationDamping);
@@ -288,6 +302,7 @@ export function createCarouselPreview(
   stack.addEventListener(
     'writing:select',
     (event) => {
+      finishEntrance();
       const selection = event as CustomEvent<{ folderId: string }>;
       if (
         reading ||
@@ -325,6 +340,13 @@ export function createCarouselPreview(
   );
   updateControls();
   return {
+    setEntranceTurn(index: number, angle: number) {
+      entranceTurns[index] = angle;
+    },
+    setEntranceOffset(offset: number, rotationOffset = offset) {
+      entranceOffset = offset;
+      entranceRotationOffset = rotationOffset;
+    },
     update(dt: number) {
       position = reduced.matches
         ? target
@@ -333,8 +355,13 @@ export function createCarouselPreview(
       let hoverAnimating = false;
       const layoutScale = wideLayout.matches ? 1 : mobileSpacingScale;
       groups.forEach((group, index) => {
-        const relative = index - position;
+        const relative = index - position + entranceOffset;
+        const rotationRelative = index - position + entranceRotationOffset;
         const distance = Math.min(Math.abs(relative), 1);
+        const rotationDistance = Math.min(Math.abs(rotationRelative), 1);
+        const rotationBeyondNeighbor = Math.max(Math.abs(rotationRelative) - 1, 0);
+        const rotationDistantBlend =
+          rotationBeyondNeighbor ** 2 / (1 + rotationBeyondNeighbor ** 2);
         const beyondNeighbor = Math.max(Math.abs(relative) - 1, 0);
         const distantBlend = beyondNeighbor ** 2 / (1 + beyondNeighbor ** 2);
         const beyondSecond = Math.max(beyondNeighbor - 1, 0);
@@ -357,15 +384,18 @@ export function createCarouselPreview(
         group.position.set(horizontal * layoutScale, hoverLift * amount, -sideDepth * distance);
         // Match the apparent angle of the right-hand folder from this camera.
         const leftPerspective =
-          relative < 0
-            ? 2 * Math.atan2(spacing * layoutScale, camera.position.z + sideDepth) * distance
+          rotationRelative < 0
+            ? 2 *
+              Math.atan2(spacing * layoutScale, camera.position.z + sideDepth) *
+              rotationDistance
             : 0;
         group.rotation.y =
           -THREE.MathUtils.degToRad(
-            sideRotationDegrees * distance + distantRotationDegrees * distantBlend,
+            sideRotationDegrees * rotationDistance + distantRotationDegrees * rotationDistantBlend,
           ) +
           leftPerspective +
-          THREE.MathUtils.degToRad(hoverTurnDegrees * amount);
+          THREE.MathUtils.degToRad(hoverTurnDegrees * amount) +
+          entranceTurns[index];
       });
       updateControls();
       return position !== target || hoverAnimating;

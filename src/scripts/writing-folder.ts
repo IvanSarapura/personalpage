@@ -7,6 +7,8 @@ import { createFolderPreview } from './writing-folder-preview';
 import { createCarouselPreview, type CarouselFolder } from './writing-carousel-preview';
 
 declare const __WRITING_DOCUMENT_VERSIONS__: string[];
+const entranceDuration = 1450;
+const entranceStagger = 75;
 
 async function loadDocumentArtwork(number: '01' | '02', version: string, source: string | null) {
   const image = new Image();
@@ -109,7 +111,16 @@ async function mount(stack: HTMLElement) {
     cleanups.push(() => folder.dispose());
     const { group } = instance;
     const scene = new THREE.Scene();
-    scene.add(group);
+    const gallery = new THREE.Group();
+    scene.add(gallery);
+    const entranceGroups: THREE.Group[] = [];
+    const addToGallery = (folderGroup: THREE.Group) => {
+      const entranceGroup = new THREE.Group();
+      entranceGroup.add(folderGroup);
+      gallery.add(entranceGroup);
+      entranceGroups.push(entranceGroup);
+    };
+    addToGallery(group);
     const folders = JSON.parse(stack.dataset.folders ?? '[]') as CarouselFolder[];
     const previewEnabled = folders.length > 1;
     const previews: ReturnType<typeof createFolderPreview>[] = [];
@@ -119,7 +130,7 @@ async function mount(stack: HTMLElement) {
         const preview = createFolderPreview(folder, config);
         previews.push(preview);
         cleanups.push(() => preview.dispose());
-        scene.add(preview.group);
+        addToGallery(preview.group);
       }
     }
     const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 10);
@@ -159,12 +170,42 @@ async function mount(stack: HTMLElement) {
     let carousel: ReturnType<typeof createCarouselPreview> | undefined;
     let frame = 0;
     let last = 0;
+    let entranceActive = false;
+    let entranceStart = 0;
+    let entranceOffsetX = 0;
+    let entranceOffsetY = 0;
+    const entranceRotation = THREE.MathUtils.degToRad(-10);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const folderControllers: ReturnType<typeof createFolderController>[] = [];
     const draw = (time: number) => {
       frame = 0;
       const dt = last ? Math.min((time - last) / 1000, 0.05) : 0.016;
       last = time;
-      let active = carousel?.update(dt) ?? false;
+      if (entranceActive) {
+        if (!entranceStart) entranceStart = time;
+        const elapsed = time - entranceStart;
+        const positionProgress = THREE.MathUtils.clamp(elapsed / entranceDuration, 0, 1);
+        carousel?.setEntranceOffset(
+          1 - THREE.MathUtils.smootherstep(positionProgress, 0.2, 1),
+          1 - THREE.MathUtils.smootherstep(positionProgress, 0.4, 1),
+        );
+        entranceGroups.forEach((entranceGroup, index) => {
+          const progress = THREE.MathUtils.clamp(
+            (elapsed - index * entranceStagger) / entranceDuration,
+            0,
+            1,
+          );
+          const remaining = 1 - THREE.MathUtils.smootherstep(progress, 0, 1);
+          entranceGroup.position.set(entranceOffsetX * remaining, entranceOffsetY * remaining, 0);
+          carousel?.setEntranceTurn(
+            index,
+            entranceRotation * (1 - THREE.MathUtils.smootherstep(progress, 0.4, 1)),
+          );
+        });
+        if (elapsed >= entranceDuration + (entranceGroups.length - 1) * entranceStagger)
+          finishEntrance();
+      }
+      let active = (carousel?.update(dt) ?? false) || entranceActive;
       for (const item of folderControllers) active = item.update(time, dt) || active;
       gl.render(scene, camera);
       if (active && !document.hidden) {
@@ -173,6 +214,17 @@ async function mount(stack: HTMLElement) {
     };
     const invalidate = () => {
       if (!frame && !document.hidden) frame = requestAnimationFrame(draw);
+    };
+    const finishEntrance = () => {
+      if (!entranceActive) return;
+      entranceActive = false;
+      carousel?.setEntranceOffset(0);
+      entranceGroups.forEach((entranceGroup, index) => {
+        entranceGroup.position.set(0, 0, 0);
+        carousel?.setEntranceTurn(index, 0);
+      });
+      stack.removeAttribute('data-carousel-entering');
+      invalidate();
     };
     cleanups.push(() => cancelAnimationFrame(frame));
     const folderController = createFolderController(
@@ -212,6 +264,8 @@ async function mount(stack: HTMLElement) {
         camera,
         gl.domElement,
         invalidate,
+        () => entranceActive,
+        finishEntrance,
         (index) => folderControllers.forEach((item, i) => item.setEnabled(i === index)),
         controller.signal,
       );
@@ -288,6 +342,48 @@ async function mount(stack: HTMLElement) {
     );
     container.append(gl.domElement);
     resize();
+    const indexPath = `${import.meta.env.BASE_URL}writing`.replace(/\/+$/, '');
+    if (
+      previewEnabled &&
+      location.pathname.replace(/\/+$/, '') === indexPath &&
+      !reduced.matches &&
+      !document.hidden &&
+      !document.querySelector('.reading-overlay[open]')
+    ) {
+      carousel?.setEntranceOffset(1);
+      entranceGroups.forEach((_, index) => carousel?.setEntranceTurn(index, entranceRotation));
+      carousel?.update(0);
+      gallery.updateWorldMatrix(true, true);
+      const bounds = new THREE.Box3().setFromObject(gallery);
+      const halfHeight =
+        (camera.position.z - bounds.min.z) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const bottomEdge = camera.position.y - halfHeight;
+      entranceOffsetY = Math.min(0, bottomEdge - bounds.max.y - 0.02);
+      entranceOffsetX = Math.min(halfHeight * 2 * camera.aspect * 0.1, halfHeight * 0.24);
+      entranceGroups.forEach((entranceGroup) =>
+        entranceGroup.position.set(entranceOffsetX, entranceOffsetY, 0),
+      );
+      entranceActive = entranceOffsetY < 0;
+      if (entranceActive) stack.setAttribute('data-carousel-entering', '');
+      else {
+        carousel?.setEntranceOffset(0);
+        carousel?.update(0);
+        entranceGroups.forEach((entranceGroup, index) => {
+          entranceGroup.position.set(0, 0, 0);
+          carousel?.setEntranceTurn(index, 0);
+        });
+        carousel?.update(0);
+      }
+    }
+    reduced.addEventListener('change', () => reduced.matches && finishEntrance(), {
+      signal: controller.signal,
+    });
+    document.addEventListener('visibilitychange', () => document.hidden && finishEntrance(), {
+      signal: controller.signal,
+    });
+    gl.domElement.addEventListener('webglcontextlost', finishEntrance, {
+      signal: controller.signal,
+    });
     gl.render(scene, camera);
     stack.classList.remove('writing__stack--fallback');
     stack.classList.add('writing__stack--model-ready');
@@ -295,6 +391,7 @@ async function mount(stack: HTMLElement) {
       stack,
       refresh: invalidate,
       dispose: () => {
+        stack.removeAttribute('data-carousel-entering');
         cleanup();
         stack.classList.remove('writing__stack--model-ready');
       },

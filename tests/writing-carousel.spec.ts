@@ -1,5 +1,80 @@
 import { expect, test } from '@playwright/test';
 
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  test(`carousel enters with the first folder selected at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.addInitScript(() => {
+      const observer = new MutationObserver(() => {
+        const stack = document.querySelector('.writing__stack--model-ready');
+        if (!stack) return;
+        document.documentElement.dataset.entranceAtReady = String(
+          stack.hasAttribute('data-carousel-entering'),
+        );
+        observer.disconnect();
+      });
+      observer.observe(document, { subtree: true, childList: true, attributes: true });
+    });
+    await page.goto('/writing/');
+    await expect(page.locator('html')).toHaveAttribute('data-entrance-at-ready', 'true', {
+      timeout: 20000,
+    });
+    const stack = page.locator('.writing__stack');
+    await expect(stack).not.toHaveAttribute('data-carousel-entering', '', { timeout: 15000 });
+    await expect(page.locator('.writing__carousel-indicators span').first()).toHaveAttribute(
+      'data-active',
+      '',
+    );
+    await expect(page.locator('.writing__toggle')).toBeEnabled();
+  });
+}
+
+test('navigation interrupts the entrance and selects the requested folder', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const stack = document.querySelector('.writing__stack--model-ready[data-carousel-entering]');
+      if (!stack) return;
+      observer.disconnect();
+      document
+        .querySelector<HTMLButtonElement>('.writing-carousel-preview button:last-child')
+        ?.click();
+      document.documentElement.dataset.interruptedEntrance = String(
+        !stack.hasAttribute('data-carousel-entering'),
+      );
+    });
+    observer.observe(document, { subtree: true, childList: true, attributes: true });
+  });
+  await page.goto('/writing/');
+  await expect(page.locator('html')).toHaveAttribute('data-interrupted-entrance', 'true', {
+    timeout: 20000,
+  });
+  await expect(page.getByRole('group', { name: 'Carrusel de artículos' })).toContainText(
+    'Article 2 · 2 de 5',
+    { timeout: 15000 },
+  );
+});
+
+test('reduced motion and direct article navigation skip the entrance', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/writing/');
+  const stack = page.locator('.writing__stack');
+  await expect(stack).toHaveClass(/writing__stack--model-ready/, { timeout: 20000 });
+  await expect(stack).not.toHaveAttribute('data-carousel-entering', '');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/writing/article-3/');
+  await expect(stack).toHaveClass(/writing__stack--model-ready/, { timeout: 20000 });
+  await expect(stack).not.toHaveAttribute('data-carousel-entering', '');
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/writing\/$/);
+  await expect(stack).not.toHaveAttribute('data-carousel-entering', '');
+});
+
 test('mobile indicators follow the active folder and remain hidden on desktop', async ({
   page,
 }) => {
