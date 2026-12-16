@@ -5,6 +5,7 @@
 Trabajá sobre el repositorio `IvanSarapura/personalpage` (https://github.com/IvanSarapura/personalpage), específicamente en la sección `/writing/`. El objetivo es reemplazar la representación anterior del folder por el nuevo modelo tridimensional creado en Blender, `EditorialFolder_6docs.glb`, sin perder el diseño, contenido, comportamiento de navegación ni identidad editorial que ya tiene la página.
 
 Referencias:
+
 - Implementación actual: https://carter-writing.vercel.app/writing/
 - Referencia de dirección artística e interacción: https://carterogunsola.com/writing
 - Modelo nuevo: `EditorialFolder_6docs.glb`.
@@ -50,16 +51,16 @@ El exportador ya convirtió los ejes de Blender a glTF. En el espacio local del 
 
 Orden real de capas, de frente a fondo, y transformaciones de reposo del archivo recibido:
 
-| Nodo | X (mm) | Y (mm) | Z (mm) | Giro local Z | Escala Y |
-|---|---:|---:|---:|---:|---:|
-| Cover_Front | -98 | 0 | +6,3 | 0° | 1 |
-| Document_01 | 9,10 | -1,20 | +4,0 | -0,10° | 0,995 |
-| Document_04 | 10,00 | -0,50 | +2,4 | -0,10° | 0,995 |
-| Document_03 | 6,55 | +2,20 | +0,8 | +0,08° | 0,985 |
-| Document_06 | 7,75 | +1,40 | -0,8 | +0,08° | 0,985 |
-| Document_02 | 9,30 | -5,00 | -2,4 | +0,98° | 1 |
-| Document_05 | 8,50 | -4,00 | -4,0 | +0,98° | 1 |
-| Cover_Back | -98 | 0 | -6,3 | 0° | 1 |
+| Nodo        | X (mm) | Y (mm) | Z (mm) | Giro local Z | Escala Y |
+| ----------- | -----: | -----: | -----: | -----------: | -------: |
+| Cover_Front |    -98 |      0 |   +6,3 |           0° |        1 |
+| Document_01 |   9,10 |  -1,20 |   +4,0 |       -0,10° |    0,995 |
+| Document_04 |  10,00 |  -0,50 |   +2,4 |       -0,10° |    0,995 |
+| Document_03 |   6,55 |  +2,20 |   +0,8 |       +0,08° |    0,985 |
+| Document_06 |   7,75 |  +1,40 |   -0,8 |       +0,08° |    0,985 |
+| Document_02 |   9,30 |  -5,00 |   -2,4 |       +0,98° |        1 |
+| Document_05 |   8,50 |  -4,00 |   -4,0 |       +0,98° |        1 |
+| Cover_Back  |    -98 |      0 |   -6,3 |           0° |        1 |
 
 Spine: posición local (-0,098, 0, 0) m. No ordenar las hojas por número para deducir profundidad: el orden es 01 → 04 → 03 → 06 → 02 → 05. Separación entre cubierta y documentos: aproximadamente 0,9 mm; separación entre hojas: 0,2 mm. En reposo algunas hojas sobresalen a la derecha y sus bordes superiores/inferiores están escalonados. La hoja más baja del archivo es 02 (mínimo Y ≈ -146,64 mm); la cubierta termina en -148,5 mm. La más alta es 03. La más a la derecha es 02 (máximo X ≈ 114,83 mm). No corregir estas posiciones automáticamente.
 
@@ -67,25 +68,25 @@ Spine: posición local (-0,098, 0, 0) m. No ordenar las hojas por número para d
 
 ## 4. Materiales, UV y personalización editorial
 
-| Material glTF | Función | Roughness | Normal scale | Base color |
-|---|---|---:|---:|---|
-| M_Folder_Front | Cara exterior de la portada | 0,76 | 0,38 | Textura gráfica |
-| M_Folder_Back | Contraportada exterior | 0,76 | 0,38 | Color sólido |
-| M_Folder_Edges_Inside | Lomo, cantos e interiores de cubiertas | 0,80 | 0,38 | Color sólido |
-| M_Paper | Papel y caras no impresas | 0,88 | 0,20 | Color sólido |
-| M_Paper_Edges | Bordes de hojas | 0,92 | — | Textura de capas |
-| M_Document_01_Print | Cara frontal impresa de Document_01 | 0,88 | 0,20 | Textura gráfica |
+| Material glTF         | Función                                | Roughness | Normal scale | Base color       |
+| --------------------- | -------------------------------------- | --------: | -----------: | ---------------- |
+| M_Folder_Front        | Cara exterior de la portada            |      0,76 |         0,38 | Textura gráfica  |
+| M_Folder_Back         | Contraportada exterior                 |      0,76 |         0,38 | Color sólido     |
+| M_Folder_Edges_Inside | Lomo, cantos e interiores de cubiertas |      0,80 |         0,38 | Color sólido     |
+| M_Paper               | Papel y caras no impresas              |      0,88 |         0,20 | Color sólido     |
+| M_Paper_Edges         | Bordes de hojas                        |      0,92 |            — | Textura de capas |
+| M_Document_01_Print   | Cara frontal impresa de Document_01    |      0,88 |         0,20 | Textura gráfica  |
 
 Metallic = 0 en todos. IOR de 1,46 en cartón y 1,45 en papel. Los materiales del archivo son double-sided; conservarlos inicialmente y ajustar `shadowSide` solo si hay un problema demostrado. GLTFLoader interpreta las extensiones PBR; no sustituir los materiales por MeshBasicMaterial ni reconstruirlos todos desde cero. El grano viene de un normal map reutilizable, no de un shader procedural de Blender. La luz, las sombras y el AO dinámico no están incorporados en el GLB.
 
 Imágenes reales incrustadas:
 
-| Imagen | Resolución | Uso |
-|---|---:|---|
-| folder_cover_editorial | 1400 × 2048 | Base color portada |
-| folder_document_01 | 1509 × 2048 | Base color documento frontal |
-| folder_web_grain_normal | 512 × 512 | Normal map compartido |
-| folder_web_paper_edges | 32 × 512 | Base color de bordes |
+| Imagen                  |  Resolución | Uso                          |
+| ----------------------- | ----------: | ---------------------------- |
+| folder_cover_editorial  | 1400 × 2048 | Base color portada           |
+| folder_document_01      | 1509 × 2048 | Base color documento frontal |
+| folder_web_grain_normal |   512 × 512 | Normal map compartido        |
+| folder_web_paper_edges  |    32 × 512 | Base color de bordes         |
 
 `TEXCOORD_0` (UVMap en Blender; `uv` en Three.js moderno) es el canal de las imágenes editoriales y de bordes. `TEXCOORD_1` (GrainUV en Blender; `uv1` en Three.js moderno) es el canal del normal map; contiene coordenadas repetidas a escala física. Mantener el `channel` y wrapping importados para el normal map. No copiar el UV principal al segundo ni asignar ambos mapas al mismo canal. Base colors en sRGB; normal maps en NoColorSpace. El normal map y el mapa de bordes deben compartirse, sin duplicarlos innecesariamente.
 
@@ -102,6 +103,7 @@ Document_01 es el único objeto con material de impresión propio. Los otros cin
 ## 5. Animación existente y cómo usarla
 
 Clip glTF: `Folder_Open`, duración exacta 2,5 segundos, 61 muestras (24 FPS) e interpolación lineal entre muestras de una curva de aceleración/desaceleración ya horneada. Tres canales exclusivamente:
+
 - `Cover_Front`: translation.
 - `Cover_Front`: rotation (cuaterniones, apertura hacia -Y local en glTF).
 - `Spine`: weights (12 morph targets `Open_010`, `Open_020`, ... `Open_120`).
@@ -151,13 +153,13 @@ Al cargar una instancia y antes de animar, guardar posición, quaternion/rotaci�
 Propuesta inicial de parámetros de hover, sujetos a pruebas visuales con el diseño y escala reales. Son offsets extra, no posiciones absolutas:
 
 | Hoja (frente → fondo) | ΔX derecha (mm) | ΔY arriba (mm) | Δrot Z (grados) |
-|---|---:|---:|---:|
-| 01 | 10 | 0,6 | -0,15 |
-| 04 | 7 | -0,7 | +0,18 |
-| 03 | 5 | 1,0 | +0,10 |
-| 06 | 3,5 | -0,4 | -0,10 |
-| 02 | 2 | 0,5 | +0,05 |
-| 05 | 1 | 0 | -0,05 |
+| --------------------- | --------------: | -------------: | --------------: |
+| 01                    |              10 |            0,6 |           -0,15 |
+| 04                    |               7 |           -0,7 |           +0,18 |
+| 03                    |               5 |            1,0 |           +0,10 |
+| 06                    |             3,5 |           -0,4 |           -0,10 |
+| 02                    |               2 |            0,5 |           +0,05 |
+| 05                    |               1 |              0 |           -0,05 |
 
 Convertir mm a metros (×0,001) si la escala interna sigue siendo la del GLB. Los desplazamientos deben tener pequeñas diferencias de amplitud y velocidad; no implementar una cascada rígida de seis escalones idénticos. Evitar que la extracción parezca desarmar la carpeta. Usar las rotaciones solo de forma complementaria; primero probar la variante sin rotación añadida. Comprobar colisiones visuales, bordes y clipping. No modificar las mallas ni simular flexión con geometría que no la soporta.
 
@@ -178,6 +180,7 @@ Distinguir tres cosas: (1) cast shadow de cubierta a documentos; (2) sombra de c
 Conservar un renderer/canvas compartido si ya existe. Si se utiliza WebGLRenderer de Three.js o R3F, activar shadow maps en el renderer/Canvas; configurar una DirectionalLight o SpotLight con `castShadow`. Luz principal frontal superior izquierda (dirección local de referencia -X,+Y,+Z), con una iluminación de relleno/environment moderada que no lave las sombras. En una galería ubicar la luz respecto al mundo y al encuadre de todos los folders, no asumir que cada objeto permanece en el origen. Recorrer **cada Mesh descendiente** de los nodos para configurar `castShadow` y `receiveShadow`; no basta con marcar el Group. Asegurarse de que los morph targets afecten a la profundidad de sombra del lomo, especialmente si hay customDepthMaterial. Usar materiales PBR y calibrar tone mapping/exposición con el diseño existente; conservar blancos claros y grises con detalle. No aplicar sombras dos veces si el pipeline anterior ya contiene iluminación simulada en las texturas.
 
 Valores orientativos para prueba aislada de un folder a escala de metros, no receta universal:
+
 - DirectionalLight en (-0,35, 0,40, 0,45), apuntando al centro; intensidad de partida 2–2,5, reducir/aumentar según tone mapping y luz ambiente existente.
 - Shadow map 2048×2048, PCF si está disponible y soportado en el renderer/version instalada; 4096 solo si se justifica tras medir.
 - Frustum ortográfico inicial de 0,4–0,6 m de ancho/alto para una carpeta, ajustado a la caja de toda la geometría que proyecta/recibe sombra y a su movimiento. Para varias carpetas, calcular el volumen relevante y medir calidad en las capas finas.
